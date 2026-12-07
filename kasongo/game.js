@@ -9,7 +9,7 @@ var CFG=window.KASONGO_CONFIG||{mode:'demo'};
 var cv=document.getElementById('c'),ctx=cv.getContext('2d');
 var W=800,H=450,DPR=Math.min(2,Math.max(1,window.devicePixelRatio||1));
 cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);
-var BOT=436,KR=780,NSL=10,MAXM=100000,RED='#ed1c24',GOLD='#ffc83d';
+var BOT=436,KR=780,NSL=2,MAXM=100000,RED='#ed1c24',GOLD='#ffc83d';
 var KH=176,TH=148;
 var $=function(i){return document.getElementById(i)};
 var FONT='"Arial Black",system-ui,sans-serif';
@@ -107,10 +107,7 @@ var S={
  cheer:function(){noise(1.2,.12,0,'bandpass',1400,900,.7);noise(1,.08,.15,'bandpass',2600,1800,1)}
 };
 document.addEventListener('pointerdown',initAudio);document.addEventListener('keydown',initAudio);
-$('snd').onclick=function(){initAudio();sndOn=!sndOn;this.textContent=sndOn?'🔊 Sound on':'🔇 Sound off';if(!sndOn){engine(false);musicStop(0.1);voiceStop(0.1)}};
-$('vol').oninput=function(){vol=this.value/100;if(master)master.gain.value=vol};
-$('mvol').oninput=function(){musVol=this.value/100;if(musGain)musGain.gain.value=musVol};
-$('vvol').oninput=function(){vVol=this.value/100;if(vGain)vGain.gain.value=vVol};
+$('snd').onclick=function(){initAudio();sndOn=!sndOn;this.textContent=sndOn?'\uD83D\uDD0A':'\uD83D\uDD07';this.setAttribute('aria-label',sndOn?'Sound on':'Sound off');if(!sndOn){engine(false);musicStop(0.1);voiceStop(0.1)}};
 
 /* ---- BezBets city, drawn once into layers ---- */
 function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
@@ -252,12 +249,12 @@ var TICK="TOW TRUCK SPOTTED NEAR THE KOMBI RANK   •   KASONGO'S KOMBI STILL HA
 var B=null,myId=null,rs=null,lastPhase=null,lastRound=null,conn='';
 var timer=0,m=1,rt=0,off=0,bgo=0,clk=0,lastSec=99,fines=47,alertT=0,crashT=0,maxed=false,bonusShown=false,bonusLanded=false,reelIdx=-1;
 var bal=0,hist=[],lastTier=0,mile=0,dist=0,roundNet=null,mine=[],mySide=null,myHist=[];
-var sa={dust:0},ab={on:false,limited:false,left:0},slots=[],visSlots=2;
+var sa={dust:0},slots=[];
 var fxs={shake:0,parts:[],floats:[],bub:null,distT:0,distS:'',mileT:0,mileS:'',popT:0,popS:'',flash:0};
 var gag={t:2},lun={t:0},obs=null,jump={t:0,d:1,h:0},cjump={t:0,d:1,h:0},zesa={t:0},lastCX=250,tickX=W,kInfo=null;
 var tour={on:false,i:0},pend=0;
 function tierOf(x){return x<=2?0:x<=10?1:x<25?2:3}
-function setMsg(s,c){var e=$('msg');e.textContent=s;e.className='msg'+(c?' '+c:'')}
+var toastTO=null;function setMsg(s,c){var e=$('msg');e.textContent=s;e.className='toast on'+(c?' '+c:'');clearTimeout(toastTO);toastTO=setTimeout(function(){e.className='toast'+(c?' '+c:'')},2600)}
 function headPos(){var k=kInfo;return k?[k.x0+690*k.s,k.y0+20*k.s]:[650,280]}
 function myBonus(){return rs&&rs.bonus>1?rs.bonus:1}
 
@@ -310,11 +307,10 @@ B=window.KasongoBackend.create(CFG,{
   if(sd&&prev&&prev.result===0&&sd.result>0){floatT('TOW BET +'+fmt(sd.result),260,200,'#4ade80',24);S.coin();setMsg('Tow truck bet won +'+fmt(sd.result)+'!','win')}
   else if(sd&&prev&&prev.result===0&&sd.result<0)floatT('Tow bet lost',260,200,'#ff7b7b',18)},
  feed:onFeed,
- status:function(s){conn=s;var e=$('conn');if(e){e.textContent=s==='demo'?'DEMO':s==='online'?'LIVE':s==='connecting'?'CONNECTING…':'OFFLINE';e.className='conn '+s}}
+ status:function(s){var was=conn;conn=s;if(s==='offline'&&was==='online')setMsg('Connection lost. Reconnecting\u2026','lose');else if(s==='online'&&was==='offline')setMsg('Reconnected.','win')}
 });
 function celebrate(w,x,slot,partial){
  var hp=headPos();coinFly(hp[0],hp[1]+30,Math.min(26,6+Math.round(Math.log(1+w)*3)));floatT('+'+fmt(w),hp[0],hp[1]-30,'#4ade80',26);kas.cheer=.7;
- setMsg('Bet '+(slot+1)+(partial?' banked half':' cashed out')+' at '+fx(x)+'x'+(myBonus()>1?' (golden x'+myBonus()+')':'')+'  +'+fmt(w),'win');
  if(x*myBonus()>=10){S.bigwin();burst(400,110,40,true)}else S.coin();
 }
 
@@ -349,65 +345,57 @@ function renderSummary(){
 function renderMine(){$('feedMine').innerHTML=myHist.map(function(h){return '<div class="fr'+(h.win>0?' won':' lost')+'"><span class="pl"><i class="av rd">#</i><em>Round '+h.round+'</em></span><span class="am">'+cf(h.stake)+'</span><span class="mx">'+(h.at?pill(h.at):'')+'</span><span class="wn">'+cf(h.win)+'</span></div>'}).join('')||'<div class="empty">Your bets will show here.</div>'}
 document.querySelectorAll('.ftabs button').forEach(function(b){b.onclick=function(){document.querySelectorAll('.ftabs button').forEach(function(x){x.classList.toggle('on',x===b)});['All','Mine','Top'].forEach(function(n){$('feed'+n).classList.toggle('hide','feed'+n!==b.getAttribute('data-f'))})}});
 
-/* ================= BET SLOTS ================= */
+/* ================= BET PANELS (left and right) ================= */
 (function(){
  var host=$('slots');
  for(var i=0;i<NSL;i++){
-  var d=document.createElement('div');d.className='bp'+(i>=visSlots?' hide':'');
-  d.innerHTML='<div class="bph"><b>Bet '+(i+1)+'</b><label><input type="checkbox" class="ack"> Auto cash-out at</label><input class="ac" type="number" min="1.01" step="0.01" value="2.00" aria-label="Auto cash-out multiplier"></div>'+
-   '<div class="bpm"><div class="amt"><button class="mn" aria-label="Less">&minus;</button><input class="a" type="number" min="1" step="1" inputmode="numeric" value="'+(i===0?10:5)+'" aria-label="Bet amount"><button class="pl" aria-label="More">+</button></div>'+
-   '<div class="chips"><button data-v="1">1</button><button data-v="5">5</button><button data-v="10">10</button><button data-v="50">50</button><button data-v="x2">&times;2</button></div></div>'+
-   '<div class="bpb"><button class="sb">BET</button><button class="hb" title="Cash out half, keep half running">&frac12;</button></div>';
+  var d=document.createElement('div');d.className='bp';
+  d.innerHTML=
+   '<div class="amt"><button class="mn" aria-label="Less">&minus;</button><input class="a" type="number" min="1" step="1" inputmode="decimal" value="'+(i===0?10:5)+'" aria-label="Bet amount"><button class="pl" aria-label="More">+</button></div>'+
+   '<div class="chips"><button data-v="1">1</button><button data-v="5">5</button><button data-v="10">10</button><button data-v="50">50</button></div>'+
+   '<div class="bpb"><button class="sb">BET</button><button class="hb hide" title="Cash out half, keep half running" aria-label="Cash out half">&frac12;</button></div>'+
+   '<div class="bpt"><label class="sw"><input type="checkbox" class="abt"><span></span>Auto bet</label><span class="acw"><label class="sw"><input type="checkbox" class="ack"><span></span>Cash out at</label><input class="ac" type="number" min="1.01" step="0.01" value="2.00" aria-label="Auto cash-out multiplier"></span></div>';
   host.appendChild(d);
-  var o={el:d,a:d.querySelector('.a'),ack:d.querySelector('.ack'),ac:d.querySelector('.ac'),b:d.querySelector('.sb'),hb:d.querySelector('.hb'),k:'',hv:null};
+  var o={el:d,a:d.querySelector('.a'),abt:d.querySelector('.abt'),ack:d.querySelector('.ack'),ac:d.querySelector('.ac'),b:d.querySelector('.sb'),hb:d.querySelector('.hb'),k:'',hv:null};
   (function(idx,o){
    o.b.onclick=function(){slotClick(idx)};o.hb.onclick=function(){if(state==='run')doCash(idx,.5)};
    d.querySelector('.mn').onclick=function(){if(!mine[idx])o.a.value=Math.max(1,(parseInt(o.a.value)||1)-1)};
    d.querySelector('.pl').onclick=function(){if(!mine[idx])o.a.value=(parseInt(o.a.value)||0)+1};
-   d.querySelectorAll('.chips button').forEach(function(c){c.onclick=function(){if(mine[idx])return;var v=c.getAttribute('data-v');o.a.value=v==='x2'?Math.min(100000,(parseInt(o.a.value)||1)*2):v}});
+   d.querySelectorAll('.chips button').forEach(function(c){c.onclick=function(){if(!mine[idx])o.a.value=c.getAttribute('data-v')}});
+   o.abt.onchange=function(){initAudio();if(o.abt.checked&&state==='bet'&&!mine[idx])placeSlot(idx,true);setMsg('Auto bet '+(o.abt.checked?'on':'off')+' for the '+(idx?'right':'left')+' panel.')};
   })(i,o);
   slots.push(o);
  }
 })();
 function amtOf(i){return Math.floor(parseFloat(slots[i].a.value)||0)}
 function autoOf(i){var s=slots[i];return s.ack.checked?(parseFloat(s.ac.value)||0):0}
-function placeSlot(i,quiet){if(state!=='bet'||mine[i]||i>=visSlots)return Promise.resolve(false);var a=amtOf(i);
- return B.placeBet(i,a,autoOf(i)).then(function(r){if(!r.ok){if(!quiet)setMsg(r.error,'lose');return false}if(!quiet){S.click();setMsg('Bet '+(i+1)+' placed: '+fmt(a)+'.')}return true})}
+function placeSlot(i,quiet){if(state!=='bet'||mine[i])return Promise.resolve(false);var a=amtOf(i);
+ return B.placeBet(i,a,autoOf(i)).then(function(r){if(!r.ok){setMsg(r.error,'lose');if(quiet)slots[i].abt.checked=false;return false}if(!quiet)S.click();return true})}
 function doCash(i,f){B.cashOut(i,f).then(function(r){if(!r.ok)setMsg(r.error,'lose')})}
-function slotClick(i){initAudio();if(state==='bet'){if(mine[i]){B.cancelBet(i).then(function(r){if(r.ok){S.cancel();setMsg('Bet '+(i+1)+' cancelled.')}})}else placeSlot(i)}else if(state==='run'&&mine[i]&&!mine[i].done)doCash(i,1)}
-$('addSlot').onclick=function(){if(visSlots<NSL){visSlots++;slots[visSlots-1].el.classList.remove('hide')}};
-$('remSlot').onclick=function(){if(visSlots>1&&!mine[visSlots-1]){visSlots--;slots[visSlots].el.classList.add('hide')}};
-function placeVisible(){var ps=[];for(var i=0;i<visSlots;i++)if(!mine[i])ps.push(placeSlot(i,true));return Promise.all(ps).then(function(r){return r.filter(Boolean).length})}
-$('placeAll').onclick=function(){initAudio();if(state!=='bet')return;placeVisible().then(function(n){if(n){S.click();setMsg(n+' bet'+(n>1?'s':'')+' placed.')}else setMsg('Enter amounts first, or check your balance.','lose')})};
-$('cashAll').onclick=function(){if(state!=='run')return;for(var i=0;i<NSL;i++)if(mine[i]&&!mine[i].done)doCash(i,1)};
+function slotClick(i){initAudio();if(state==='bet'){if(mine[i]){B.cancelBet(i).then(function(r){if(r.ok)S.cancel()})}else placeSlot(i)}else if(state==='run'&&mine[i]&&!mine[i].done)doCash(i,1)}
+function autoPlace(){for(var i=0;i<NSL;i++)if(slots[i].abt.checked)placeSlot(i,true)}
 document.addEventListener('keydown',function(e){if(e.code!=='Space')return;var t=e.target.tagName;if(t==='INPUT'||t==='SELECT'||t==='BUTTON'||t==='TEXTAREA')return;e.preventDefault();slotClick(0)});
 
-/* ---------- tow truck bet ---------- */
+/* ---------- tow truck bet: tap the card on the game screen (uses the left panel amount) ---------- */
 function towToggle(){initAudio();if(state!=='bet')return;
  if(mySide){B.cancelSide().then(function(r){if(r.ok){S.cancel();setMsg('Tow truck bet cancelled.')}});return}
- var a=Math.floor(parseFloat($('sideAmt').value)||0);
- B.placeSide(a).then(function(r){if(!r.ok){setMsg(r.error,'lose');return}S.truckHorn();setMsg('Tow truck bet: '+fmt(a)+' that Kasongo is towed before 2.00x (pays 1.84x).')})}
-$('towBtn').onclick=towToggle;
+ var a=amtOf(0);
+ B.placeSide(a).then(function(r){if(!r.ok){setMsg(r.error,'lose');return}S.truckHorn();setMsg('Tow truck bet '+fmt(a)+': wins 1.84x if he is towed before 2.00x.')})}
 var TB={x:440,y:150,w:330,h:150};
 cv.addEventListener('click',function(e){if(state!=='bet')return;var r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width,y=(e.clientY-r.top)*H/r.height;if(x>=TB.x&&x<=TB.x+TB.w&&y>=TB.y&&y<=TB.y+TB.h)towToggle()});
 
-/* ---------- autobet ---------- */
-function abLabel(){var e=$('abst'),b=$('ab');if(!ab.on){e.textContent='Off. Repeats every visible bet that has an amount.';b.textContent='Start autobet';b.className='grn'}else{e.textContent='ON · '+(ab.limited?ab.left+' round'+(ab.left===1?'':'s')+' left':'until stopped');b.textContent='Stop autobet';b.className='red'}}
-function abStop(why){ab.on=false;abLabel();if(why)setMsg('Autobet stopped: '+why)}
-function abPlace(){
- var below=parseFloat($('abB').value),above=parseFloat($('abA').value);
- if(ab.limited&&ab.left<=0){abStop('all rounds played.');return}
- if(below>0&&bal<below){abStop('balance is below '+fmt(below)+'.');return}
- if(above>0&&bal>above){abStop('balance is above '+fmt(above)+'.');return}
- placeVisible().then(function(n){if(!n){abStop('no valid bets (check amounts and balance).');return}if(ab.limited)ab.left--;abLabel();setMsg('Autobet placed '+n+' bet'+(n>1?'s':'')+'.')});
-}
-$('ab').onclick=function(){initAudio();if(ab.on){abStop('turned off.');return}var r=parseInt($('abR').value)||0;ab.on=true;ab.limited=r>0;ab.left=r;abLabel();if(state==='bet')abPlace()};
+/* ---------- results row, players toggle, rules ---------- */
+$('histMore').onclick=function(){var on=!$('histAll').classList.toggle('hide');this.classList.toggle('on',on);this.setAttribute('aria-expanded',String(on))};
+$('plToggle').onclick=function(){var on=!$('players').classList.toggle('hide');this.classList.toggle('on',on);this.setAttribute('aria-expanded',String(on))};
+$('rulesBtn').onclick=function(){$('rules').classList.remove('hide')};$('rClose').onclick=function(){$('rules').classList.add('hide')};
+$('rules').onclick=function(e){if(e.target===this)this.classList.add('hide')};
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){$('rules').classList.add('hide');$('fair').classList.add('hide')}});
 
 /* ---------- presenter controls (demo backend only) ---------- */
 var TOUR=[{cp:1.8,b:1},{cp:6.5,b:1},{cp:18,b:2},{cp:40,b:1},{cp:250,b:3},{cp:5000,b:1},{cp:100000,b:1}];
 var D=B.demo;
-if(!D){var pc=$('presenter');if(pc)pc.remove();$('simNote').remove();$('demoBar').textContent='18+ only \u00b7 Play responsibly \u00b7 Results are provably fair: tap any past result to check it';}
-else{
+if(!D||!CFG.presenter){var pc=$('presenter');if(pc)pc.remove();}
+else{$('presenter').classList.remove('hide');
  var tourLabel=function(){$('tour').textContent=tour.on?'Stop demo tour':'Start demo tour';$('tour').className=tour.on?'red':'gold';
   var t=TOUR[tour.i-1];$('tourst').textContent=tour.on&&t?'Tour round '+tour.i+' of '+TOUR.length+': '+fx(t.cp)+'x'+(t.b>1?' with golden x'+t.b:''):'Plays 7 quick rounds: cruising, speeding, turbo + golden x2, nitro, legend zone + golden x3, 5,000x and the 100,000x max win.'};
  window.__tourLabel=tourLabel;tourLabel();
@@ -423,7 +411,7 @@ else{
 }
 function quickRound(X){D.force(X,null);D.roundSpeed(8);D.introScale(.55);D.endBetting(700);setMsg('Demo: this round will run to '+fx(X)+'x.')}
 function demoRound(){ /* called when a betting window opens */
- if(!D)return;D.introScale(1);
+ if(!D||!CFG.presenter)return;D.introScale(1);
  if(tour.on){if(tour.i<TOUR.length){var t=TOUR[tour.i++];D.force(t.cp,t.b);D.introScale(.55);D.endBetting(3000)}else tour.on=false;window.__tourLabel();return}
  if(pend){var X=pend;pend=0;quickRound(X);return}
  window.__applySel();
@@ -436,12 +424,9 @@ function onEnter(ph){
   m=1;lastTier=0;off=0;lastSec=99;mile=0;dist=0;roundNet=null;maxed=false;bonusLanded=false;reelIdx=-1;fines=12+((rs.roundId*37)%80);
   obs=null;lun.t=0;zesa.t=0;jump.t=0;cjump.t=0;fxs.bub=null;gag.t=1.6;tickX=W;kas.lookT=0;
   mine=[];mySide=null;feedReset();engine(false);
-  setMsg('Place your bets. The chase starts when the timer runs out.');
-  demoRound();if(ab.on)abPlace();
+  demoRound();autoPlace();
  }else if(ph==='intro'){
   S.go();fxs.shake=5;
-  if(rs.bonus>1){setMsg('GOLDEN ROUND! Every cash-out this round is multiplied by '+rs.bonus+'.','win')}
-  else setMsg('Bets are closed. The tow truck is coming!');
  }else if(ph==='running'){
   rt=0;S.go();S.kombiHorn();fxs.distS=DIST[0][1];fxs.distT=2.4;dustBurst(KR-300,BOT-6,14,1.4);
  }else if(ph==='crashed'){
@@ -453,9 +438,8 @@ function onEnter(ph){
   roundNet=any?Math.round((ret-staked)*100)/100:null;
   feedOrder.forEach(function(k){var r=feedRows[k];if(r.st==='bet'){r.st='lost';updRow(r)}});sumDirty=true;
   engine(false);musicStop(0.25);voiceStop(0.25);
-  if(maxed){S.bigwin();later(300,S.cheer);burst(400,140,90,true);setMsg('MAX WIN! Kasongo reached 100,000x and every running bet was paid.','win')}
+  if(maxed){S.bigwin();later(300,S.cheer);burst(400,140,90,true);0}
   else{S.truckHorn();later(150,S.skid);later(330,S.bonk);later(380,S.flash);later(420,S.stamp);later(600,S.chain);later(900,S.scream);fxs.shake=10;fxs.flash=.9;
-   if(any)setMsg('Towed at '+fx(rs.crashPoint)+'x. Staked '+fmt(staked)+', returned '+fmt(ret)+' ('+(roundNet>=0?'+':'')+fmt(roundNet)+').',roundNet>0?'win':roundNet<0?'lose':'');else setMsg('Towed at '+fx(rs.crashPoint)+'x.');
    if(any&&ret===0)later(1400,S.lose)}
  }
 }
@@ -524,7 +508,7 @@ function drawBet(){
  drawTow(TB.x+92,TB.y+b+118,null,true,false,92);
  tx('BET ON THE',TB.x+178,TB.y+b+40,15,'#fff','left',3);tx('TOW TRUCK',TB.x+178,TB.y+b+64,22,'#fff','left',3);
  tx('Towed before 2.00x',TB.x+178,TB.y+b+88,13,'#ffd7d9','left',3);tx('pays 1.84x',TB.x+178,TB.y+b+116,22,GOLD,'left',3);
- tx(on?'YOUR BET: '+fmt(mySide.amount)+' (tap to cancel)':'Tap to bet against Kasongo',TB.x+TB.w/2,TB.y+TB.h+20,12,on?GOLD:'#bbb','center',3);
+ tx(on?'YOUR BET: '+fmt(mySide.amount)+' (tap to cancel)':'Tap to bet '+fmt(amtOf(0))+' against Kasongo',TB.x+TB.w/2,TB.y+TB.h+20,12,on?GOLD:'#bbb','center',3);
  var t=Math.ceil(timer);ctx.fillStyle=RED;ctx.fillRect(0,352,W,34);tx('PLACE YOUR BETS  ·  THE CHASE STARTS IN '+t+'s',400,376,17,'#fff','center',0);
  liveTag();ring(W-44,44,25,clamp(timer/((rs.endsAt-(rs.bettingAt||rs.endsAt-8000))/1000||8),0,1),t);ticker();
 }
@@ -634,32 +618,31 @@ function draw(){
 
 /* ================= HTML UI ================= */
 var lastUi=0;
+function chipHtml(h){var x=h.crashPoint,hb=h.bonus;return '<button class="chip '+(x<2?'lo':x<10?'mid':'hi')+(hb>1?' bon':'')+'" data-r="'+h.roundId+'">'+fx(x)+'x'+(hb>1?' ★'+hb:'')+'</button>'}
 function ui(now){
- $('bal').textContent=CUR+fmt(bal);$('rid').textContent=rs&&rs.roundId?'#'+rs.roundId:'';$('bon').textContent=bonusShown?'★ GOLDEN x'+rs.bonus:'';
- $('hash').textContent=rs&&rs.hash?rs.hash.slice(0,10)+'…':'';
- var cashable=0,bm=myBonus();
+ $('bal').textContent=CUR+fmt(bal);
+ var bm=myBonus();
  for(var i=0;i<NSL;i++){
-  var s=slots[i],b=mine[i],t,c='sb',d=false,hv=false;
-  if(state==='bet'){if(b){t='CANCEL '+fmt(b.stake);c='sb cancel'}else t='BET '+fmt(Math.max(0,amtOf(i)))}
-  else if(state==='run'&&b&&!b.done){t='CASH OUT '+fmt(b.live*m*bm);c='sb cash';cashable++;hv=true}
-  else if(b&&b.win>0){t='WON +'+fmt(b.win);c='sb won';d=true}
-  else if(b&&b.done){t='LOST';c='sb lost';d=true}
-  else if(b){t='GOOD LUCK';c='sb wait';d=true}
-  else{t=state==='alert'?'BETS CLOSED':'NEXT ROUND';c='sb wait';d=true}
-  var key=t+c+d;if(s.k!==key){s.k=key;s.b.textContent=t;s.b.className=c;s.b.disabled=d}
-  if(s.hv!==hv){s.hv=hv;s.hb.style.visibility=hv?'visible':'hidden'}
+  var s=slots[i],b=mine[i],t,sub='',c='sb',d=false,hv=false;
+  if(state==='bet'){if(b){t='CANCEL';sub=fmt(b.stake);c='sb cancel'}else{t='BET';sub=fmt(Math.max(0,amtOf(i)))}}
+  else if(state==='run'&&b&&!b.done){t='CASH OUT';sub=fmt(b.live*m*bm);c='sb cash';hv=true}
+  else if(b&&b.win>0){t='WON';sub='+'+fmt(b.win);c='sb won';d=true}
+  else if(b&&b.done){t='LOST';sub=fmt(b.stake);c='sb lost';d=true}
+  else if(b){t='GOOD LUCK';sub=fmt(b.stake);c='sb wait';d=true}
+  else{t=state==='alert'?'BETS CLOSED':'WAIT';sub='next round';c='sb wait';d=true}
+  var key=t+sub+c+d;if(s.k!==key){s.k=key;s.b.innerHTML=t+'<small>'+sub+'</small>';s.b.className=c;s.b.disabled=d}
+  if(s.hv!==hv){s.hv=hv;s.hb.classList.toggle('hide',!hv)}
   s.a.disabled=!!b;s.ack.disabled=!!b;s.ac.disabled=!!b;
  }
- $('placeAll').disabled=state!=='bet';$('cashAll').disabled=!(state==='run'&&cashable);
- var tb=$('towBtn');tb.classList.toggle('on',!!mySide);tb.disabled=state!=='bet';
- $('sideSt').textContent=mySide?(mySide.result>0?'Won +'+fmt(mySide.result):mySide.result<0?'Lost':'Your bet: '+fmt(mySide.amount)):'';
  if(now-lastUi>150){lastUi=now;if(sumDirty||topDirty){sumDirty=false;renderSummary()}
-  var h=$('hist'),s2='';for(var j=0;j<hist.length;j++){var x=hist[j].crashPoint,hb=hist[j].bonus;s2+='<button class="chip '+(x<2?'lo':x<10?'mid':'hi')+(hb>1?' bon':'')+'" data-r="'+hist[j].roundId+'">'+fx(x)+'x'+(hb>1?' ★'+hb:'')+'</button>'}
-  if(h.dataset.k!==s2){h.innerHTML=s2;h.dataset.k=s2}}
+  $('plCount').textContent=feedOrder.length;
+  var s1=hist.slice(0,20).map(chipHtml).join(''),h=$('hist');
+  if(h.dataset.k!==s1){h.dataset.k=s1;h.innerHTML=s1||'<span class="chip">No results yet</span>';$('histGrid').innerHTML=s1}}
 }
 
 /* ---------- provably fair check ---------- */
-$('hist').addEventListener('click',function(e){var b=e.target.closest('.chip');if(!b)return;var r=+b.getAttribute('data-r'),h=hist.filter(function(x){return x.roundId===r})[0];if(h)openFair(h)});
+function chipClick(e){var b=e.target.closest('.chip[data-r]');if(!b)return;var r=+b.getAttribute('data-r'),h=hist.filter(function(x){return x.roundId===r})[0];if(h)openFair(h)}
+$('hist').addEventListener('click',chipClick);$('histGrid').addEventListener('click',chipClick);
 var fairCur=null;
 function openFair(h){fairCur=h;$('fRid').textContent=h.roundId;$('fCp').textContent=fx(h.crashPoint)+'x';$('fBon').textContent=h.bonus>1?'Golden x'+h.bonus:'';
  $('fHash').textContent=h.hash;$('fSeed').textContent=h.serverSeed;$('fCs').textContent=h.clientSeed+':'+h.roundId;$('fOut').textContent=h.forced?'This round was forced from the presenter controls (demo only), so it is not a fair round.':'';$('fOut').className='';$('fair').classList.remove('hide')}
@@ -691,6 +674,6 @@ function frame(now){
  }
  draw();ui(now);requestAnimationFrame(frame);
 }
-abLabel();renderMine();renderSummary();
+renderMine();renderSummary();
 requestAnimationFrame(frame);
 })();

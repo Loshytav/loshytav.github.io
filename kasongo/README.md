@@ -29,6 +29,10 @@ The engine already runs both modes:
 
 ## 2. Run it
 
+**Screen layout:** past results (one line, expand for the last 20) → game screen → left and right bet panels (each with auto bet and auto cash-out) → all bets list (collapsed until opened). Rules open from the **?** button.
+
+**Presenter controls** (forced results, speed, demo tour) appear only in demo mode with `?presenter=1` in the address, for investor demos.
+
 **Demo (no server):** open `index.html` through any web server. Browsers block parts of the game when the file is opened directly from disk.
 ```
 npx serve .        # then open http://localhost:3000
