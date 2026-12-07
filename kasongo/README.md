@@ -27,7 +27,24 @@ The engine already runs both modes:
 | `server/server.js` | Reference game server (Node.js + `ws`). Serves the game and runs live rounds. |
 | `assets/` | Art and audio |
 
-## 2. Run it
+## 2. Modes and how to run them
+
+| Mode | How to open | What it is |
+|---|---|---|
+| **online** (default) | `index.html` | Real players together on the BezBets demo server (Supabase), with free demo credits. Players choose a name on first visit and keep their balance on that device. |
+| **demo** | `index.html?mode=demo` | Everything runs in the browser with simulated players. Add `&presenter=1` (or just `?presenter=1`) for the investor presenter controls. |
+| **live** | `index.html?mode=live&token=...` | Connects to your own WebSocket game server (`server/`). |
+
+### Online mode (Supabase)
+- The game server runs **inside the database**: `supabase/kasongo.sql` creates the tables and the `kg_*` functions. Run it once in any Supabase project.
+- Every table is locked with row level security. The browser can only call the `kg_*` functions, using the public (publishable) key in `index.html`.
+- The crash point and server seed never leave the database until the round ends.
+- Rounds advance from the clock. Whichever player calls next moves the game forward, and an advisory lock means only one call does it at a time. Auto cash-outs are always paid at settlement, even if the player has left.
+- Settings such as timings, house edge, golden-round chance, bet limits and starting credits live in the `kg_config` table (one row). The defaults are a 7.5% house edge and 3% golden rounds, which gives about 96% RTP overall.
+- Players are anonymous, identified by an id and secret stored in their browser. For real money, replace this with BezBets login and wallet calls.
+- The screen polls `kg_poll` about 2–4 times a second. That is fine for demos with tens of players. For large crowds, move the feed to Supabase Realtime, or use the WebSocket server.
+
+### Running locally
 
 **Screen layout:** past results (one line, expand for the last 20) → game screen → left and right bet panels (each with auto bet and auto cash-out) → all bets list (collapsed until opened). Rules open from the **?** button.
 

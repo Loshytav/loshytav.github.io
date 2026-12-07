@@ -23,7 +23,10 @@ input,select{font:inherit;background:#0e0e12;border:1px solid var(--line);color:
    mode 'live': connects to the game server (real players, real wallet).
    Presenter controls only appear in demo mode with ?presenter=1 in the address. */
 window.KASONGO_CONFIG = {
-  mode: /[?&]mode=live\b/.test(location.search) ? 'live' : 'demo',
+  // 'online' = real players on the BezBets demo server (Supabase), 'live' = your own WebSocket server, 'demo' = offline
+  mode: /[?&]presenter=1\b/.test(location.search) ? 'demo' : ((location.search.match(/[?&]mode=(online|live|demo)\b/) || [])[1] || 'online'),
+  supabaseUrl: 'https://yyrjmajpywfrxxtzlvnq.supabase.co',
+  supabaseKey: 'sb_publishable_fNmFrO3BK4Xr2ltXiIKlEQ_DzknKIGL',   // public key: the database only allows the kg_* game functions
   wsUrl: (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws',
   token: (location.search.match(/[?&]token=([^&]+)/) || [])[1] || '',
   currency: '',
@@ -42,6 +45,7 @@ window.KASONGO_CONFIG = {
 .ttl{font:900 15px/1.05 "Arial Black",system-ui,sans-serif;letter-spacing:.3px}.ttl em{color:var(--red);font-style:normal;display:block;font-size:12px}
 .balb{margin-left:auto;text-align:right;line-height:1.1}.balb small{color:var(--mu);font-size:11px;display:block}
 .bal{font:900 19px/1 "Arial Black",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.refill{background:var(--gold);color:#2a1d00;font-weight:800;font-size:12px;padding:6px 10px;border-radius:16px;flex:none}
 .ib{width:38px;height:38px;padding:0;border-radius:50%;font-size:17px;flex:none;display:grid;place-items:center}
 @media(max-width:480px){.ttl{display:none}.lg img{height:18px}.bal{font-size:17px}.ib{width:34px;height:34px;font-size:15px}.top{gap:8px}}
 </style>
@@ -49,6 +53,7 @@ window.KASONGO_CONFIG = {
  <span class="lg"><img src="assets/logo.png" alt="BezBets"></span>
  <div class="ttl">KASONGO<em>KOMBI CHASE</em></div>
  <div class="balb"><small>Balance</small><span class="bal" id="bal">0.00</span></div>
+ <button class="refill hide" id="refill">+ Free credits</button>
  <button class="ib" id="snd" aria-label="Sound on" title="Sound">&#x1F50A;</button>
  <button class="ib" id="rulesBtn" aria-label="How to play" title="How to play">?</button>
 </header>
@@ -97,12 +102,20 @@ canvas{width:100%;aspect-ratio:16/9;display:block;border-radius:14px;border:1px 
 .sb small{display:block;font:800 13px/1.2 system-ui;opacity:.85}
 .sb.cancel{background:var(--red);color:#fff}.sb.cash{background:var(--gold);color:#2a1d00;box-shadow:0 0 18px rgba(255,200,61,.35)}
 .sb.won{background:#1d4d33;color:#9dffc4}.sb.lost{background:#3a1a1c;color:#ffb0a8}.sb.wait{background:#24242b;color:var(--mu)}
+.sb,.hb,.chips button,.amt button,.more,.pltog,.ib{transition:transform .12s ease,background-color .25s ease,box-shadow .25s ease,opacity .2s}
+.sb:active,.hb:active,.chips button:active,.amt button:active,.ib:active{transform:scale(.95)}
+.sb.pop{animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{0%{transform:scale(.9)}100%{transform:scale(1)}}
+.sb.cash{animation:pop .35s cubic-bezier(.3,1.6,.5,1),glow 1.2s ease-in-out .35s infinite alternate}
+@keyframes glow{from{box-shadow:0 0 10px rgba(255,200,61,.3)}to{box-shadow:0 0 26px rgba(255,200,61,.65)}}
 .hb{background:#3a3a44;font:900 13px/1.1 system-ui;padding:0 10px;border-radius:12px}
 @media(max-width:340px){.bets{grid-template-columns:1fr}}
 </style>
 <div class="bets" id="slots"></div>
 
 <style>
+.hall:not(.hide),.feed:not(.hide){animation:drop .28s ease-out}
+@keyframes drop{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
 .pltog{width:100%;margin-top:8px;display:flex;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-weight:700}
 .pltog b{background:#26262e;border-radius:10px;padding:1px 8px;margin-left:6px;font-size:12px}
 .pltog i{font-style:normal;transition:transform .2s}.pltog.on i{transform:rotate(180deg)}
@@ -131,7 +144,7 @@ canvas{width:100%;aspect-ratio:16/9;display:block;border-radius:14px;border:1px 
 .p1{background:#1e3a8a;color:#bfdbfe}.p2{background:#4c1d95;color:#ddd6fe}.p3{background:#831843;color:#fbcfe8}.p4{background:#713f12;color:#fde68a}
 .empty{color:var(--mu);font-size:12.5px;text-align:center;padding:20px 6px}
 </style>
-<button class="pltog" id="plToggle" aria-expanded="false" aria-controls="players"><span>All bets<b id="plCount">0</b></span><i>&#9662;</i></button>
+<button class="pltog" id="plToggle" aria-expanded="false" aria-controls="players"><span>All bets<b id="plCount">0</b><small id="plOnline" style="color:var(--mu);font-weight:600;margin-left:8px"></small></span><i>&#9662;</i></button>
 <aside class="feed hide" id="players" aria-label="All bets">
  <div class="ftabs"><button class="on" data-f="feedAll">All bets</button><button data-f="feedMine">My bets</button><button data-f="feedTop">Top wins</button></div>
  <div class="fsum"><div><small>Bets</small><b id="fBets">0</b></div><div><small>Total bet</small><b id="fTot">0.00</b></div><div><small>Paid out</small><b id="fWon">0.00</b></div></div>
@@ -178,6 +191,16 @@ canvas{width:100%;aspect-ratio:16/9;display:block;border-radius:14px;border:1px 
    <dt>Client seed : round</dt><dd id="fCs"></dd></dl>
   <button class="gold" id="fVerify" style="font-weight:800">Verify in my browser</button>
   <div id="fOut"></div>
+ </div>
+</div>
+<div class="modal hide" id="nameBox" role="dialog" aria-modal="true" aria-label="Choose a player name">
+ <div class="mbox" style="max-width:380px;text-align:center">
+  <img src="assets/logo.png" alt="BezBets" style="height:34px;background:#fff;border-radius:10px;padding:6px 10px">
+  <h2 style="margin:14px 0 4px;font:900 22px/1.1 'Arial Black',system-ui">KASONGO <span style="color:var(--red)">KOMBI CHASE</span></h2>
+  <p style="margin:0 0 14px">Play with real people using free demo credits. No real money.</p>
+  <input id="nameIn" maxlength="16" placeholder="Your player name" autocomplete="nickname" style="width:100%;font-size:17px;text-align:center;padding:12px">
+  <button id="nameGo" style="width:100%;margin-top:10px;padding:13px;font:900 17px 'Arial Black',system-ui;background:var(--ok);color:#04230f;border-radius:12px">PLAY</button>
+  <small style="display:block;margin-top:10px;color:var(--mu)">18+ only. Your name is shown partly hidden to other players.</small>
  </div>
 </div>
 <div class="modal hide" id="rules" role="dialog" aria-modal="true" aria-label="How to play">

@@ -252,7 +252,7 @@ var bal=0,hist=[],lastTier=0,mile=0,dist=0,roundNet=null,mine=[],mySide=null,myH
 var sa={dust:0},slots=[];
 var fxs={shake:0,parts:[],floats:[],bub:null,distT:0,distS:'',mileT:0,mileS:'',popT:0,popS:'',flash:0};
 var gag={t:2},lun={t:0},obs=null,jump={t:0,d:1,h:0},cjump={t:0,d:1,h:0},zesa={t:0},lastCX=250,tickX=W,kInfo=null;
-var tour={on:false,i:0},pend=0;
+var tour={on:false,i:0},pend=0,revealWiped=false,lastDrawn=false;
 function tierOf(x){return x<=2?0:x<=10?1:x<25?2:3}
 var toastTO=null;function setMsg(s,c){var e=$('msg');e.textContent=s;e.className='toast on'+(c?' '+c:'');clearTimeout(toastTO);toastTO=setTimeout(function(){e.className='toast'+(c?' '+c:'')},2600)}
 function headPos(){var k=kInfo;return k?[k.x0+690*k.s,k.y0+20*k.s]:[650,280]}
@@ -261,7 +261,7 @@ function myBonus(){return rs&&rs.bonus>1?rs.bonus:1}
 /* ---- effects ---- */
 function floatT(s,x,y,c,size){fxs.floats.push({s:s,x:x,y:y,c:c,z:size||22,life:0,max:1.4})}
 function burst(x,y,n,gold){for(var i=0;i<n;i++)fxs.parts.push({t:'conf',x:x,y:y,vx:(Math.random()-.5)*420,vy:-Math.random()*360-60,life:0,max:1.2+Math.random()*.7,c:gold?pick([GOLD,'#fff3b0','#ffb400']):pick([RED,'#fff',GOLD,'#111']),r:Math.random()*6,s:4+Math.random()*5})}
-function coinFly(x,y,n){for(var i=0;i<n;i++)fxs.parts.push({t:'coin',x0:x+(Math.random()-.5)*40,y0:y+(Math.random()-.5)*30,tx:60,ty:428,life:0,d:Math.random()*.3,max:.9+Math.random()*.3})}
+function coinFly(x,y,n){for(var i=0;i<n;i++)fxs.parts.push({t:'coin',x0:x+(Math.random()-.5)*40,y0:y+(Math.random()-.5)*30,tx:W-60,ty:-10,life:0,d:Math.random()*.3,max:.9+Math.random()*.3})}
 function coinRain(n){for(var i=0;i<n;i++)fxs.parts.push({t:'rain',x:Math.random()*W,y:-20-Math.random()*200,vy:160+Math.random()*160,r:Math.random()*6,life:0,max:2.6})}
 function dustBurst(x,y,n,s){for(var i=0;i<n;i++)fxs.parts.push({t:'dust',x:x+Math.random()*16,y:y-Math.random()*10,vx:-(120+Math.random()*120),vy:-(10+Math.random()*40),life:0,max:.7,r:(5+Math.random()*7)*(s||1)})}
 function sweat(x,y,n){for(var i=0;i<n;i++)fxs.parts.push({t:'drop',x:x,y:y,vx:-(40+Math.random()*120),vy:-(60+Math.random()*80),life:0,max:.6})}
@@ -293,10 +293,14 @@ function bubble(x,y,s,col){ctx.font='800 15px system-ui,sans-serif';var w=ctx.me
  ctx.fillStyle='#111';ctx.textAlign='center';ctx.fillText(s,bx+w/2,by+21)}
 
 /* ================= BACKEND EVENTS ================= */
-var feedRows={},feedOrder=[],topWins=[];
+var feedRows={},feedOrder=[],topWins=[],onlineN=0;
+function newRound(s){if(!s||!rs||s.roundId===rs.roundId)return;mine=[];mySide=null;feedReset()}
 B=window.KasongoBackend.create(CFG,{
- hello:function(h){myId=h.id;bal=h.balance;(h.history||[]).slice().reverse().forEach(addHist);rs=h.state;},
- state:function(s){rs=s},
+ hello:function(h){myId=h.id;bal=h.balance;(h.history||[]).slice().reverse().forEach(addHist);newRound(h.state);rs=h.state;$('nameBox').classList.add('hide')},
+ state:function(s){newRound(s);rs=s},
+ online:function(n){onlineN=n},
+ needName:function(cb){var box=$('nameBox');box.classList.remove('hide');var go=function(){var v=$('nameIn').value.trim();if(v.length<2){$('nameIn').focus();return}$('nameGo').disabled=true;initAudio();cb(v)};$('nameGo').onclick=go;$('nameIn').onkeydown=function(e){if(e.key==='Enter')go()};setTimeout(function(){$('nameIn').focus()},50)},
+ error:function(t){setMsg(t,'lose');$('nameGo').disabled=false},
  balance:function(n){bal=n},
  myBet:function(b){
   if(b.cancelled){mine[b.slot]=null;return}
@@ -304,14 +308,46 @@ B=window.KasongoBackend.create(CFG,{
   if(prev&&b.win>prev.win+1e-9){var w=Math.round((b.win-prev.win)*100)/100;celebrate(w,b.at,b.slot,b.live>0)}
  },
  side:function(sd){var prev=mySide;mySide=sd;
-  if(sd&&prev&&prev.result===0&&sd.result>0){floatT('TOW BET +'+fmt(sd.result),260,200,'#4ade80',24);S.coin();setMsg('Tow truck bet won +'+fmt(sd.result)+'!','win')}
+  if(sd&&prev&&prev.result===0&&sd.result>0){notify({title:'TOW TRUCK BET WON',mult:1.84,win:sd.result,tow:true});S.coin()}
   else if(sd&&prev&&prev.result===0&&sd.result<0)floatT('Tow bet lost',260,200,'#ff7b7b',18)},
  feed:onFeed,
  status:function(s){var was=conn;conn=s;if(s==='offline'&&was==='online')setMsg('Connection lost. Reconnecting\u2026','lose');else if(s==='online'&&was==='offline')setMsg('Reconnected.','win')}
 });
 function celebrate(w,x,slot,partial){
- var hp=headPos();coinFly(hp[0],hp[1]+30,Math.min(26,6+Math.round(Math.log(1+w)*3)));floatT('+'+fmt(w),hp[0],hp[1]-30,'#4ade80',26);kas.cheer=.7;
+ var hp=headPos();coinFly(hp[0],hp[1]+30,Math.min(26,6+Math.round(Math.log(1+w)*3)));kas.cheer=.7;notify({title:partial?'HALF CASHED OUT':'YOU CASHED OUT',mult:x,win:w,bonus:myBonus(),slot:slot});
  if(x*myBonus()>=10){S.bigwin();burst(400,110,40,true)}else S.coin();
+}
+
+/* ---- cash-out notifications on the game screen ---- */
+var notes=[];
+function notify(n){n.t=0;n.life=2.6;notes.unshift(n);if(notes.length>3)notes.pop();S.blip()}
+function drawNotes(dt){
+ for(var i=notes.length-1;i>=0;i--){var n=notes[i];n.t+=dt;if(n.t>n.life)notes.splice(i,1)}
+ for(i=0;i<notes.length;i++){var n=notes[i],a=Math.min(1,n.t/.22,(n.life-n.t)/.3),sl=1-Math.min(1,n.t/.28),e=1-Math.pow(sl,3);
+  var w=360,h=56,x=400-w/2,y=118+i*62-(1-e)*40;
+  ctx.save();ctx.globalAlpha=Math.max(0,a);
+  ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=18;ctx.shadowOffsetY=4;
+  var g=ctx.createLinearGradient(x,0,x+w,0);g.addColorStop(0,'rgba(10,46,26,.97)');g.addColorStop(1,'rgba(18,70,40,.97)');rr(x,y,w,h,28,g);
+  ctx.shadowColor='transparent';ctx.shadowBlur=0;ctx.shadowOffsetY=0;ctx.lineWidth=2;ctx.strokeStyle='rgba(74,222,128,.9)';rrPath(x+1,y+1,w-2,h-2,27);ctx.stroke();
+  if(n.tow)drawTow(x+34,y+h-12,null,true,false,30);else coin(x+30,y+h/2,15,n.t*8);
+  ctx.textAlign='left';ctx.fillStyle='#bbf7d0';ctx.font='800 11px system-ui,sans-serif';ctx.fillText(n.title+(n.slot!=null&&!n.tow?' · '+(n.slot?'RIGHT':'LEFT'):'')+(n.bonus>1?' · GOLDEN x'+n.bonus:''),x+56,y+22);
+  ctx.font='900 18px '+FONT;var ms=fx(n.mult)+'x',mw=ctx.measureText(ms).width;rr(x+56,y+28,mw+16,22,11,'#1e3a8a');ctx.fillStyle='#dbeafe';ctx.fillText(ms,x+64,y+45);
+  ctx.textAlign='right';ctx.font='900 26px '+FONT;ctx.fillStyle='#4ade80';ctx.fillText('+'+fmt(n.win),x+w-20,y+38);
+  ctx.restore();
+ }
+}
+/* ---- BezBets wipe between screens ---- */
+var snapC=document.createElement('canvas'),snapX=snapC.getContext('2d'),wipe={on:false,t:0,dur:.65};
+function startWipe(){if(!lastDrawn)return;snapC.width=cv.width;snapC.height=cv.height;snapX.drawImage(cv,0,0);wipe.on=true;wipe.t=0;S.whoosh()}
+function drawWipe(){
+ if(!wipe.on)return;var p=clamp(wipe.t/wipe.dur,0,1),e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2,bx=-180+e*(W+360),sk=90;
+ ctx.save();ctx.beginPath();ctx.moveTo(bx+70,0);ctx.lineTo(W+20,0);ctx.lineTo(W+20,H);ctx.lineTo(bx+70-sk,H);ctx.closePath();ctx.clip();
+ ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(snapC,0,0);ctx.restore();
+ ctx.save();ctx.beginPath();ctx.moveTo(bx-70,0);ctx.lineTo(bx+70,0);ctx.lineTo(bx+70-sk,H);ctx.lineTo(bx-70-sk,H);ctx.closePath();
+ var g=ctx.createLinearGradient(bx-70,0,bx+70,0);g.addColorStop(0,'#a30f15');g.addColorStop(.5,RED);g.addColorStop(1,'#a30f15');ctx.fillStyle=g;ctx.fill();
+ ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(bx+62,0);ctx.lineTo(bx+70,0);ctx.lineTo(bx+70-sk,H);ctx.lineTo(bx+62-sk,H);ctx.closePath();ctx.fill();
+ ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.moveTo(bx-70,0);ctx.lineTo(bx-62,0);ctx.lineTo(bx-62-sk,H);ctx.lineTo(bx-70-sk,H);ctx.closePath();ctx.fill();
+ var cx=bx-sk/2;ctx.shadowColor='rgba(0,0,0,.4)';ctx.shadowBlur=12;rr(cx-62,H/2-22,124,44,22,'#fff');ctx.shadowColor='transparent';ctx.shadowBlur=0;drawLogo(ctx,cx-54,H/2-16,108,32);ctx.restore();
 }
 
 /* ================= PLAYERS PANEL ================= */
@@ -419,16 +455,17 @@ function demoRound(){ /* called when a betting window opens */
 
 /* ================= ROUND FLOW (driven by the backend) ================= */
 function addHist(h){if(hist.some(function(x){return x.roundId===h.roundId}))return;hist.unshift(h);if(hist.length>20)hist.pop()}
-function onEnter(ph){
- if(ph==='betting'){
+function onEnter(ph,prev){
+ if((ph==='betting'&&prev==='crashed')||(ph==='intro'&&prev==='betting'))startWipe();
+ if(ph==='betting'){revealWiped=false;
   m=1;lastTier=0;off=0;lastSec=99;mile=0;dist=0;roundNet=null;maxed=false;bonusLanded=false;reelIdx=-1;fines=12+((rs.roundId*37)%80);
   obs=null;lun.t=0;zesa.t=0;jump.t=0;cjump.t=0;fxs.bub=null;gag.t=1.6;tickX=W;kas.lookT=0;
-  mine=[];mySide=null;feedReset();engine(false);
+  engine(false);
   demoRound();autoPlace();
  }else if(ph==='intro'){
   S.go();fxs.shake=5;
  }else if(ph==='running'){
-  rt=0;S.go();S.kombiHorn();fxs.distS=DIST[0][1];fxs.distT=2.4;dustBurst(KR-300,BOT-6,14,1.4);
+  rt=0;off=bgo;S.go();S.kombiHorn();fxs.distS=DIST[0][1];fxs.distT=2.4;dustBurst(KR-300,BOT-6,14,1.4);
  }else if(ph==='crashed'){
   m=rs.crashPoint;maxed=rs.crashPoint>=(rs.maxMultiplier||MAXM);
   addHist({roundId:rs.roundId,crashPoint:rs.crashPoint,bonus:rs.bonus,hash:rs.hash,serverSeed:rs.serverSeed,clientSeed:rs.clientSeed,forced:rs.forced});
@@ -446,7 +483,8 @@ function onEnter(ph){
 function sync(){
  if(!rs||rs.phase==='waiting')return false;
  var now=B.now(),ph=rs.phase;
- if(ph!==lastPhase||rs.roundId!==lastRound){lastPhase=ph;lastRound=rs.roundId;onEnter(ph)}
+ if(ph!==lastPhase||rs.roundId!==lastRound){var pv=lastPhase;lastPhase=ph;lastRound=rs.roundId;onEnter(ph,pv)}
+ if(ph==='intro'&&rs.bonus>1&&now>=rs.revealAt&&!revealWiped){revealWiped=true;startWipe()}
  bonusShown=rs.bonus>1&&(ph==='running'||ph==='crashed'||(ph==='intro'&&now>=rs.revealAt));
  if(ph==='betting'){state='bet';timer=Math.max(0,(rs.endsAt-now)/1000)}
  else if(ph==='intro'){state='alert';alertT=(now-rs.introAt)/1000}
@@ -496,19 +534,20 @@ function ticker(){ctx.fillStyle='#0b0b0d';ctx.fillRect(0,422,W,28);ctx.font='800
  if(tickX<100-tw)tickX+=tw;rr(0,422,100,28,0,RED);tx('BEZBETS',50,441,13,'#fff','center',0)}
 function ring(x,y,r,p,n){ctx.lineWidth=6;ctx.strokeStyle='rgba(255,255,255,.15)';ctx.beginPath();ctx.arc(x,y,r,0,6.3);ctx.stroke();ctx.strokeStyle=n<=3?GOLD:RED;ctx.beginPath();ctx.arc(x,y,r,-Math.PI/2,-Math.PI/2+6.283*p);ctx.stroke();tx(String(n),x,y+8,22,'#fff')}
 function drawBet(){
+ var el=rs.bettingAt?(B.now()-rs.bettingAt)/1000:9,ein=function(d){var q=clamp((el-d)/.45,0,1);return 1-Math.pow(1-q,3)};
  drawCity(bgo,false);ctx.fillStyle='rgba(5,5,8,.55)';ctx.fillRect(0,0,W,H);
- ctx.save();ctx.translate(200,222);ctx.rotate(-.045+Math.sin(clk*1.3)*.01);
+ ctx.save();ctx.translate(200-(1-ein(.05))*360,222);ctx.rotate(-.045+Math.sin(clk*1.3)*.01);
  ctx.fillStyle='rgba(0,0,0,.4)';ctx.fillRect(-108,-146,224,290);rr(-112,-150,224,290,4,'#efe2c2');ctx.strokeStyle='#8a6a3a';ctx.lineWidth=2;ctx.strokeRect(-104,-142,208,274);
  tx('WANTED',0,-110,34,'#8b1a1a','center',0);
  var useBack=Math.sin(clk*1.1)>.55&&ok('back'),im=useBack?IM.back:IM.head;
  if(ok('head')){var sc=1.02,bob=Math.sin(clk*2.6)*2;ctx.save();ctx.translate(0,-10+bob);ctx.rotate(Math.sin(clk*2)*.05);ctx.drawImage(im,-im.naturalWidth*sc/2,-im.naturalHeight*sc/2-6,im.naturalWidth*sc,im.naturalHeight*sc);ctx.restore()}
  tx('KASONGO',0,98,26,'#2a1a0a','center',0);tx(fines+' UNPAID PARKING FINES',0,121,12,'#8b1a1a','center',0);ctx.restore();
- tx('THE TOW TRUCK IS ON PATROL',605,98,20,'#fff');tx('Kasongo, are you feeling lucky?',605,122,14,'#ffd7d9','center',3);
- var on=!!mySide,b=on?Math.sin(clk*5)*2:0;rrPath(TB.x,TB.y+b,TB.w,TB.h,14);ctx.fillStyle=on?'#2e2408':'rgba(18,18,24,.94)';ctx.fill();ctx.lineWidth=on?3:2;ctx.strokeStyle=on?GOLD:'rgba(237,28,36,.85)';ctx.stroke();
+ ctx.save();ctx.globalAlpha=ein(.15);ctx.translate(0,(1-ein(.15))*-20);tx('THE TOW TRUCK IS ON PATROL',605,98,20,'#fff');tx('Kasongo, are you feeling lucky?',605,122,14,'#ffd7d9','center',3);
+ ctx.restore();ctx.save();ctx.translate((1-ein(.25))*380,0);var on=!!mySide,b=on?Math.sin(clk*5)*2:0;rrPath(TB.x,TB.y+b,TB.w,TB.h,14);ctx.fillStyle=on?'#2e2408':'rgba(18,18,24,.94)';ctx.fill();ctx.lineWidth=on?3:2;ctx.strokeStyle=on?GOLD:'rgba(237,28,36,.85)';ctx.stroke();
  drawTow(TB.x+92,TB.y+b+118,null,true,false,92);
  tx('BET ON THE',TB.x+178,TB.y+b+40,15,'#fff','left',3);tx('TOW TRUCK',TB.x+178,TB.y+b+64,22,'#fff','left',3);
  tx('Towed before 2.00x',TB.x+178,TB.y+b+88,13,'#ffd7d9','left',3);tx('pays 1.84x',TB.x+178,TB.y+b+116,22,GOLD,'left',3);
- tx(on?'YOUR BET: '+fmt(mySide.amount)+' (tap to cancel)':'Tap to bet '+fmt(amtOf(0))+' against Kasongo',TB.x+TB.w/2,TB.y+TB.h+20,12,on?GOLD:'#bbb','center',3);
+ tx(on?'YOUR BET: '+fmt(mySide.amount)+' (tap to cancel)':'Tap to bet '+fmt(amtOf(0))+' against Kasongo',TB.x+TB.w/2,TB.y+TB.h+20,12,on?GOLD:'#bbb','center',3);ctx.restore();
  var t=Math.ceil(timer);ctx.fillStyle=RED;ctx.fillRect(0,352,W,34);tx('PLACE YOUR BETS  ·  THE CHASE STARTS IN '+t+'s',400,376,17,'#fff','center',0);
  liveTag();ring(W-44,44,25,clamp(timer/((rs.endsAt-(rs.bettingAt||rs.endsAt-8000))/1000||8),0,1),t);ticker();
 }
@@ -535,16 +574,17 @@ function drawBonusIntro(t,len){
  if(bonusLanded){var a2=clamp((t-land)/.3,0,1);ctx.globalAlpha=a2;tx('EVERY CASH-OUT x'+bv,400,350,34,'#fff');tx('this round only',400,378,15,'#ffe9a8','center',3);ctx.globalAlpha=1}
 }
 function drawReveal(t,RT){
- drawCity(bgo,false);ctx.fillStyle='rgba(5,5,8,.25)';ctx.fillRect(0,0,W,H);
+ drawCity(bgo,false);var out0=clamp((t-(RT-.5))/.5,0,1);ctx.fillStyle='rgba(5,5,8,'+(.25*(1-out0)).toFixed(3)+')';ctx.fillRect(0,0,W,H);
  var p=clamp(t/RT,0,1),e=1-Math.pow(1-p,3);
  if(t>RT*.35&&t<RT*.75)kas.lookT=Math.max(kas.lookT,.1);
- kInfo=drawKombi(KR,392,0,{mode:t>RT*.5?'run':'idle',bob:Math.sin(clk*20)*(t>RT*.5?1.5:.5)});
- var tr=drawTow(-200+e*450,392,t*8,true,t>.6);
- if(tr&&t>.6&&t<RT-.1)bubble(tr.x0+tr.w*.62,tr.y0+6,'Kasongo! Pull over!','#ffe1e2');
- ctx.fillStyle=RED;ctx.fillRect(0,392,W,30);ctx.fillStyle='#fff';ctx.fillRect(0,392,118,30);tx('BREAKING',59,413,15,RED,'center',0);tx('Tow truck spots Kasongo\'s kombi: '+fines+' unpaid parking fines!',132,414,15,'#fff','left',0);
- if(t>.25){var q=clamp((t-.25)/.25,0,1);ctx.save();ctx.translate(400,96);ctx.scale(1+(1-q)*1.3,1+(1-q)*1.3);ctx.rotate(-.04);ctx.globalAlpha=q;tx('TOW TRUCK IS COMING!',0,0,44,'#fff');ctx.restore()}
- if(t>RT*.55)tx('DRIVE, KASONGO, DRIVE!',400+Math.sin(clk*40)*2,142,28,'#ff5a5f');
- liveTag();ticker();
+ var out=clamp((t-(RT-.5))/.5,0,1),oe=out*out*(3-2*out),vy=392+(BOT-392)*oe;
+ kInfo=drawKombi(KR,vy,(t>RT*.5?(t-RT*.5)*8:0),{mode:t>RT*.5?'run':'idle',bob:Math.sin(clk*20)*(t>RT*.5?1.5:.5)});
+ var tr=drawTow(-200+e*440,vy,t*8,true,t>.6);
+ if(tr&&t>.6&&t<RT-.45)bubble(tr.x0+tr.w*.62,tr.y0+6,'Kasongo! Pull over!','#ffe1e2');
+ ctx.save();ctx.translate(0,oe*70);ctx.fillStyle=RED;ctx.fillRect(0,392,W,30);ctx.fillStyle='#fff';ctx.fillRect(0,392,118,30);tx('BREAKING',59,413,15,RED,'center',0);tx('Tow truck spots Kasongo\'s kombi: '+fines+' unpaid parking fines!',132,414,15,'#fff','left',0);ctx.restore();
+ if(t>.25){var q=clamp((t-.25)/.25,0,1)*(1-oe);ctx.save();ctx.translate(400,96);ctx.scale(1+(1-q)*1.3,1+(1-q)*1.3);ctx.rotate(-.04);ctx.globalAlpha=q;tx('TOW TRUCK IS COMING!',0,0,44,'#fff');ctx.restore()}
+ if(t>RT*.55){ctx.globalAlpha=1-oe;tx('DRIVE, KASONGO, DRIVE!',400+Math.sin(clk*40)*2,142,28,'#ff5a5f');ctx.globalAlpha=1}
+ ctx.save();ctx.translate(0,oe*40);ticker();ctx.restore();ctx.save();ctx.globalAlpha=1-oe;liveTag();ctx.restore();
 }
 function bigText(gold){
  var s=fx(m)+'x',sz=s.length>11?46:s.length>9?54:s.length>7?62:70,p=pulse();
@@ -570,7 +610,7 @@ function drawRun(cl){
   if(zp>=.12){ctx.save();ctx.shadowColor='#fff';ctx.shadowBlur=30;rr(290,152,220,58,12,'#fff');ctx.restore();drawLogo(ctx,302,160,196,42);tx('ZESA LOAD-SHEDDING!',400,246,22,'#fff');tx('Only BezBets stays on',400,270,15,'#ffd7d9','center',3)}}
  if(rt<1.1&&cl==null)tx('DRIVE, KASONGO!',400,206,40,'#ff5a5f');
  if(cl==null)bigText(gold);
- if(fxs.popT>0&&cl==null){ctx.globalAlpha=Math.min(1,fxs.popT*2);tx(fxs.popS,400,150,24,tr>=3?'#8fd3ff':'#7dffb0');ctx.globalAlpha=1}
+ if(fxs.popT>0&&cl==null){ctx.globalAlpha=Math.min(1,fxs.popT*2);tx(fxs.popS,400,notes.length?210:150,24,tr>=3?'#8fd3ff':'#7dffb0');ctx.globalAlpha=1}
 }
 /* result screen: only the multiplier reached, big, with TOWED beneath it */
 function drawTowed(){
@@ -610,11 +650,13 @@ function draw(){
  else if(maxed)drawMax();
  else if(crashT<.35)drawRun(crashT/.35*1.2);else drawTowed();
  if(state!=='run'&&!(state==='crash'&&crashT<.35))drawParts('fx');
- drawFloats();hud();
+ drawFloats();hud();drawNotes(ndt);
  if(fxs.flash>0){ctx.fillStyle='rgba(255,255,255,'+fxs.flash.toFixed(2)+')';ctx.fillRect(0,0,W,H)}
  var vg=ctx.createRadialGradient(400,225,200,400,225,520);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.45)');ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
  ctx.restore();
+ ctx.save();drawWipe();ctx.restore();lastDrawn=true;
 }
+var ndt=0;
 
 /* ================= HTML UI ================= */
 var lastUi=0;
@@ -630,12 +672,12 @@ function ui(now){
   else if(b&&b.done){t='LOST';sub=fmt(b.stake);c='sb lost';d=true}
   else if(b){t='GOOD LUCK';sub=fmt(b.stake);c='sb wait';d=true}
   else{t=state==='alert'?'BETS CLOSED':'WAIT';sub='next round';c='sb wait';d=true}
-  var key=t+sub+c+d;if(s.k!==key){s.k=key;s.b.innerHTML=t+'<small>'+sub+'</small>';s.b.className=c;s.b.disabled=d}
+  var key=t+sub+c+d;if(s.k!==key){var cls0=s.b.className;s.k=key;s.b.innerHTML=t+'<small>'+sub+'</small>';s.b.disabled=d;if(cls0.indexOf(c)!==0){s.b.className=c+' pop'}else s.b.className=cls0}
   if(s.hv!==hv){s.hv=hv;s.hb.classList.toggle('hide',!hv)}
   s.a.disabled=!!b;s.ack.disabled=!!b;s.ac.disabled=!!b;
  }
  if(now-lastUi>150){lastUi=now;if(sumDirty||topDirty){sumDirty=false;renderSummary()}
-  $('plCount').textContent=feedOrder.length;
+  $('plCount').textContent=feedOrder.length;$('plOnline').textContent=onlineN?onlineN+' online':'';$('refill').classList.toggle('hide',!(B.refill&&bal<1&&state!=='run'));
   var s1=hist.slice(0,20).map(chipHtml).join(''),h=$('hist');
   if(h.dataset.k!==s1){h.dataset.k=s1;h.innerHTML=s1||'<span class="chip">No results yet</span>';$('histGrid').innerHTML=s1}}
 }
@@ -648,7 +690,7 @@ function openFair(h){fairCur=h;$('fRid').textContent=h.roundId;$('fCp').textCont
  $('fHash').textContent=h.hash;$('fSeed').textContent=h.serverSeed;$('fCs').textContent=h.clientSeed+':'+h.roundId;$('fOut').textContent=h.forced?'This round was forced from the presenter controls (demo only), so it is not a fair round.':'';$('fOut').className='';$('fair').classList.remove('hide')}
 $('fClose').onclick=function(){$('fair').classList.add('hide')};
 $('fair').onclick=function(e){if(e.target===this)this.classList.add('hide')};
-$('fVerify').onclick=function(){var h=fairCur,C=window.KasongoCrypto,cfgE=Object.assign({},window.KasongoEngine.DEFAULTS,CFG.engine||{});if(!h||!C.ok){$('fOut').textContent='Verification needs a secure (https) page.';return}
+$('fVerify').onclick=function(){var h=fairCur,C=window.KasongoCrypto,cfgE=Object.assign({},window.KasongoEngine.DEFAULTS,CFG.engine||{},rs&&rs.houseEdge!=null?{houseEdge:rs.houseEdge,bonusChance:rs.bonusChance,bonusX3Share:rs.bonusX3Share,maxMultiplier:+rs.maxMultiplier}:{});if(!h||!C.ok){$('fOut').textContent='Verification needs a secure (https) page.';return}
  Promise.all([C.sha256(h.serverSeed),C.hmac(h.serverSeed,h.clientSeed+':'+h.roundId)]).then(function(v){var o=window.KasongoEngine.outcomeFromHmac(v[1],cfgE),okH=v[0]===h.hash,okC=Math.abs(o.crashPoint-h.crashPoint)<1e-9&&o.bonus===h.bonus;
   $('fOut').className=okH&&okC?'good':'bad';
   $('fOut').textContent=(okH?'✓ Seed matches the hash published before the round. ':'✗ Seed does not match the hash. ')+(okC?'✓ Result recalculates to '+fx(o.crashPoint)+'x'+(o.bonus>1?' golden x'+o.bonus:'')+'.':'✗ Recalculated '+fx(o.crashPoint)+'x'+(h.forced?' (round was forced in demo mode).':'.'))})};
@@ -656,7 +698,7 @@ $('fVerify').onclick=function(){var h=fairCur,C=window.KasongoCrypto,cfgE=Object
 /* ================= LOOP ================= */
 var last=performance.now();
 function frame(now){
- var dt=Math.min(0.05,(now-last)/1000);last=now;clk+=dt;
+ var dt=Math.min(0.05,(now-last)/1000);last=now;clk+=dt;ndt=dt;if(wipe.on){wipe.t+=dt;if(wipe.t>=wipe.dur)wipe.on=false}
  var live=sync();
  if(AC&&sndOn&&live){
   var want=state==='run'?'chase':state==='bet'?'mischief':null;
@@ -674,6 +716,7 @@ function frame(now){
  }
  draw();ui(now);requestAnimationFrame(frame);
 }
+$('refill').onclick=function(){B.refill().then(function(r){if(r&&r.ok){S.coin();setMsg('1,000 free demo credits added.','win')}else if(r)setMsg(r.error,'lose')})};
 renderMine();renderSummary();
 requestAnimationFrame(frame);
 })();

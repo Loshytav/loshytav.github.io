@@ -81,6 +81,7 @@
     this.cashOut = function (slot, f) { return P(engine.cashOut(ME, slot, f)); };
     this.placeSide = function (a) { return P(engine.placeSide(ME, a)); };
     this.cancelSide = function () { return P(engine.cancelSide(ME)); };
+    this.refill = function () { engine.demoSetBalance(ME, cfg.demoBalance || 1000); return P({ ok: true }); };
     this.demo = {
       force: function (cp, bonus) { engine.demoForce(cp, bonus); },
       speed: function (s) { engine.demoSpeed(s); },
@@ -137,7 +138,108 @@
     connect();
   }
 
+
+  /* ======================= ONLINE (Supabase) =======================
+   * Real players on a shared server with demo credits. The database runs the rounds
+   * (see supabase/kasongo.sql). The browser only calls the kg_* functions.          */
+  function SupabaseBackend(cfg, h) {
+    var base = cfg.supabaseUrl.replace(/\/$/, '') + '/rest/v1/rpc/', key = cfg.supabaseKey, STORE = 'kasongo_player_v1';
+    var me = null, off = 0, synced = false, helloSent = false, timer = null, busy = false, again = false;
+    var st = null, roundId = null, myPrev = {}, sidePrev = 'null', feedPrev = {}, autoSent = {}, failures = 0;
+    function rpc(fn, args) {
+      return fetch(base + fn, { method: 'POST', headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, body: JSON.stringify(args || {}) })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var e = new Error((j && j.message) || ('Server error ' + r.status)); e.code = j && j.code; throw e; } return j; }); });
+    }
+    function cred(o) { o = o || {}; o.p_id = me.id; o.p_secret = me.secret; return o; }
+    function load() { try { return JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) { return null; } }
+    function save(v) { try { localStorage.setItem(STORE, JSON.stringify(v)); } catch (e) {} }
+    function join(name, old) {
+      return rpc('kg_join', { p_name: name || '', p_id: old ? old.id : null, p_secret: old ? old.secret : null }).then(function (j) {
+        me = j; save({ id: j.id, secret: j.secret, name: j.name }); h.status('online'); poll();
+      });
+    }
+    function start() {
+      var old = load();
+      if (old && old.id) join(old.name, old).catch(function () { h.status('offline'); setTimeout(start, 3000); });
+      else h.needName(function (name) { join(name, null).catch(function (e) { h.status('offline'); h.error && h.error(e.message); }); });
+    }
+    function schedule(ms) { clearTimeout(timer); timer = setTimeout(poll, ms); }
+    function poll() {
+      if (!me) return;
+      if (busy) { again = true; return; }
+      busy = true; var t0 = Date.now();
+      rpc('kg_poll', cred({ p_hist: !helloSent })).then(function (j) {
+        var t1 = Date.now(), o = j.state.serverTime - (t0 + t1) / 2;
+        if (!synced || t1 - t0 < 400) { off = synced ? off * 0.8 + o * 0.2 : o; synced = true; }
+        failures = 0; process(j);
+      }).catch(function (e) {
+        failures++;
+        if (/Unknown player/.test(e.message)) { save(null); me = null; helloSent = false; start(); return; }
+        if (failures === 3) h.status('offline');
+      }).then(function () {
+        busy = false;
+        if (again) { again = false; return poll(); }
+        var ph = st ? st.phase : '';
+        schedule(failures ? 2000 : ph === 'running' ? 250 : ph === 'intro' ? 350 : 600);
+      });
+    }
+    function process(j) {
+      var s = j.state;
+      if (failures === 0 && helloSent) h.status('online');
+      if (s.roundId !== roundId) { roundId = s.roundId; myPrev = {}; sidePrev = 'null'; feedPrev = {}; autoSent = {}; }
+      st = s;
+      if (!helloSent) { helloSent = true; h.hello({ id: j.key, balance: j.balance, state: s, history: j.history || [] }); }
+      else h.state(s);
+      h.balance(+j.balance);
+      if (h.online) h.online(j.online);
+      var seen = {};
+      (j.my || []).forEach(function (b) {
+        seen[b.slot] = 1; b.stake = +b.stake; b.live = +b.live; b.win = +b.win; b.auto = +b.auto; b.at = +b.at;
+        var k = JSON.stringify(b); if (myPrev[b.slot] !== k) { myPrev[b.slot] = k; h.myBet(b); }
+      });
+      Object.keys(myPrev).forEach(function (sl) { if (!seen[sl]) { delete myPrev[sl]; h.myBet({ slot: +sl, cancelled: true }); } });
+      var sk = JSON.stringify(j.side || null);
+      if (sk !== sidePrev) { sidePrev = sk; h.side(j.side ? { amount: +j.side.amount, result: +j.side.result } : null); }
+      var now = {};
+      (j.feed || []).forEach(function (r) {
+        now[r.key] = r; var p = feedPrev[r.key];
+        if (!p) h.feed({ type: 'bet', key: r.key, name: r.name, slot: 0, amount: +r.amount });
+        if ((+r.win) > (p ? +p.win : 0)) h.feed({ type: 'cashout', key: r.key, win: Math.round((+r.win - (p ? +p.win : 0)) * 100) / 100, mult: +r.at, done: r.done, bonus: s.bonus || 1 });
+        if (r.lost && !(p && p.lost)) h.feed({ type: 'lost', key: r.key });
+      });
+      Object.keys(feedPrev).forEach(function (k) { if (!now[k]) h.feed({ type: 'cancel', key: k }); });
+      feedPrev = now;
+    }
+    /* auto cash-out: the server always pays it at settlement; this just makes it instant on screen */
+    setInterval(function () {
+      if (!me || !st || st.phase !== 'running') return;
+      var m = Math.exp(st.growth * (Date.now() + off - st.startedAt) / 1000);
+      Object.keys(myPrev).forEach(function (sl) {
+        var b = JSON.parse(myPrev[sl]);
+        if (!b.done && b.auto >= 1.01 && m >= b.auto && !autoSent[sl]) { autoSent[sl] = 1; rpc('kg_cashout', cred({ p_slot: +sl, p_fraction: 1, p_at: b.auto })).then(poll, poll); }
+      });
+    }, 60);
+    function act(fn, args) { if (!me) return Promise.resolve({ ok: false, error: 'Not connected yet.' }); return rpc(fn, cred(args)).then(function (r) { poll(); return r; }, function (e) { return { ok: false, error: e.message }; }); }
+    this.live = true;
+    this.now = function () { return Date.now() + off; };
+    this.placeBet = function (slot, amount, auto) { return act('kg_bet', { p_slot: slot, p_amount: amount, p_auto: auto || 0 }); };
+    this.cancelBet = function (slot) { return act('kg_cancel', { p_slot: slot }); };
+    this.cashOut = function (slot, f) { return act('kg_cashout', { p_slot: slot, p_fraction: f || 1, p_at: 0 }); };
+    this.placeSide = function (a) { return act('kg_side', { p_amount: a }); };
+    this.cancelSide = function () { return act('kg_unside', {}); };
+    this.refill = function () { return act('kg_refill', {}); };
+    this.playerName = function () { return me ? me.name : ''; };
+    this.demo = null;
+    h.status('connecting');
+    setTimeout(start, 0);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
+  }
+
   root.KasongoBackend = {
-    create: function (cfg, handlers) { return cfg.mode === 'live' ? new LiveBackend(cfg, handlers) : new DemoBackend(cfg, handlers); }
+    create: function (cfg, handlers) {
+      if (cfg.mode === 'online' && cfg.supabaseUrl) return new SupabaseBackend(cfg, handlers);
+      if (cfg.mode === 'live') return new LiveBackend(cfg, handlers);
+      return new DemoBackend(cfg, handlers);
+    }
   };
 })(this);
