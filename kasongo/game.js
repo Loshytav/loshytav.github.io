@@ -672,12 +672,12 @@ function ui(now){
   else if(b&&b.done){t='LOST';sub=fmt(b.stake);c='sb lost';d=true}
   else if(b){t='GOOD LUCK';sub=fmt(b.stake);c='sb wait';d=true}
   else{t=state==='alert'?'BETS CLOSED':'WAIT';sub='next round';c='sb wait';d=true}
-  var key=t+sub+c+d;if(s.k!==key){var cls0=s.b.className;s.k=key;s.b.innerHTML=t+'<small>'+sub+'</small>';s.b.disabled=d;if(cls0.indexOf(c)!==0){s.b.className=c+' pop'}else s.b.className=cls0}
+  var key=t+sub+c+d;if(s.k!==key){var cls0=s.b.className;s.k=key;s.b.innerHTML=t+'<small>'+sub+'</small>';s.b.disabled=d;if(cls0.replace(/ pop$/,'')!==c){s.b.className=c+' pop'}else s.b.className=c}
   if(s.hv!==hv){s.hv=hv;s.hb.classList.toggle('hide',!hv)}
   s.a.disabled=!!b;s.ack.disabled=!!b;s.ac.disabled=!!b;
  }
  if(now-lastUi>150){lastUi=now;if(sumDirty||topDirty){sumDirty=false;renderSummary()}
-  $('plCount').textContent=feedOrder.length;$('plOnline').textContent=onlineN?onlineN+' online':'';$('refill').classList.toggle('hide',!(B.refill&&bal<1&&state!=='run'));
+  $('plCount').textContent=feedOrder.length;$('plOnline').textContent=onlineN?onlineN+' online':'';$('refill').classList.toggle('hide',!(B.refill&&rs&&bal<1&&state!=='run'));
   var s1=hist.slice(0,20).map(chipHtml).join(''),h=$('hist');
   if(h.dataset.k!==s1){h.dataset.k=s1;h.innerHTML=s1||'<span class="chip">No results yet</span>';$('histGrid').innerHTML=s1}}
 }
