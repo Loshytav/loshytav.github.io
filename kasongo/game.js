@@ -406,9 +406,10 @@ document.querySelectorAll('.ftabs button').forEach(function(b){b.onclick=functio
 function amtOf(i){return Math.floor(parseFloat(slots[i].a.value)||0)}
 function autoOf(i){var s=slots[i];return s.ack.checked?(parseFloat(s.ac.value)||0):0}
 function placeSlot(i,quiet){if(state!=='bet'||mine[i])return Promise.resolve(false);var a=amtOf(i);
- return B.placeBet(i,a,autoOf(i)).then(function(r){if(!r.ok){setMsg(r.error,'lose');if(quiet)slots[i].abt.checked=false;return false}if(!quiet)S.click();return true})}
-function doCash(i,f){B.cashOut(i,f).then(function(r){if(!r.ok)setMsg(r.error,'lose')})}
-function slotClick(i){initAudio();if(state==='bet'){if(mine[i]){B.cancelBet(i).then(function(r){if(r.ok)S.cancel()})}else placeSlot(i)}else if(state==='run'&&mine[i]&&!mine[i].done)doCash(i,1)}
+ if(!quiet)S.click();return B.placeBet(i,a,autoOf(i)).then(function(r){if(!r.ok){setMsg(r.error,'lose');if(quiet)slots[i].abt.checked=false;return false}return true})}
+function doCash(i,f){var s=slots[i],b=mine[i];if(s.cashing||!b)return;s.cashing=true;s.cashAmt=(f<1&&b.live>=.02?Math.floor(b.live*50)/100:b.live)*m*myBonus();S.click();
+ B.cashOut(i,f).then(function(r){s.cashing=false;if(!r.ok)setMsg(r.error,'lose')},function(){s.cashing=false})}
+function slotClick(i){initAudio();if(state==='bet'){if(mine[i]){S.cancel();B.cancelBet(i).then(function(r){if(!r.ok)setMsg(r.error,'lose')})}else placeSlot(i)}else if(state==='run'&&mine[i]&&!mine[i].done)doCash(i,1)}
 function autoPlace(){for(var i=0;i<NSL;i++)if(slots[i].abt.checked)placeSlot(i,true)}
 document.addEventListener('keydown',function(e){if(e.code!=='Space')return;var t=e.target.tagName;if(t==='INPUT'||t==='SELECT'||t==='BUTTON'||t==='TEXTAREA')return;e.preventDefault();slotClick(0)});
 
@@ -667,6 +668,7 @@ function ui(now){
  for(var i=0;i<NSL;i++){
   var s=slots[i],b=mine[i],t,sub='',c='sb',d=false,hv=false;
   if(state==='bet'){if(b){t='CANCEL';sub=fmt(b.stake);c='sb cancel'}else{t='BET';sub=fmt(Math.max(0,amtOf(i)))}}
+  else if(state==='run'&&b&&!b.done&&s.cashing){t='CASHING OUT';sub=fmt(s.cashAmt);c='sb cash';d=true}
   else if(state==='run'&&b&&!b.done){t='CASH OUT';sub=fmt(b.live*m*bm);c='sb cash';hv=true}
   else if(b&&b.win>0){t='WON';sub='+'+fmt(b.win);c='sb won';d=true}
   else if(b&&b.done){t='LOST';sub=fmt(b.stake);c='sb lost';d=true}

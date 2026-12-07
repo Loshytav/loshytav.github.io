@@ -202,6 +202,14 @@ begin
   return j;
 end $$;
 
+create or replace function public.kg_bet_json(p_round bigint, p_player uuid, p_slot int) returns jsonb
+language sql volatile security definer set search_path = public as $$
+  select jsonb_build_object('ok', true,
+    'balance', (select balance from public.kg_players where id = p_player),
+    'bet', (select jsonb_build_object('slot', slot, 'stake', stake, 'live', live, 'win', win, 'done', done, 'lost', lost, 'auto', auto, 'at', at)
+            from public.kg_bets where round_id = p_round and player_id = p_player and slot = p_slot))
+$$;
+
 /* ---------------- public API (called from the browser) ---------------- */
 
 create or replace function public.kg_join(p_name text, p_id uuid default null, p_secret uuid default null) returns jsonb
@@ -264,7 +272,7 @@ begin
   update public.kg_players set balance = balance - a where id = p.id and balance >= a;
   if not found then return jsonb_build_object('ok', false, 'error', 'Insufficient balance.'); end if;
   insert into public.kg_bets (round_id, player_id, slot, stake, live, auto) values (rr.id, p.id, p_slot, a, a, au);
-  return jsonb_build_object('ok', true);
+  return public.kg_bet_json(rr.id, p.id, p_slot);
 end $$;
 
 create or replace function public.kg_cancel(p_id uuid, p_secret uuid, p_slot int) returns jsonb
@@ -277,7 +285,7 @@ begin
   delete from public.kg_bets where round_id = rr.id and player_id = p.id and slot = p_slot returning * into b;
   if b.id is null then return jsonb_build_object('ok', false, 'error', 'Nothing to cancel.'); end if;
   update public.kg_players set balance = balance + b.stake where id = p.id;
-  return jsonb_build_object('ok', true);
+  return public.kg_bet_json(rr.id, p.id, p_slot);
 end $$;
 
 create or replace function public.kg_cashout(p_id uuid, p_secret uuid, p_slot int, p_fraction numeric default 1, p_at numeric default 0) returns jsonb
@@ -300,7 +308,7 @@ begin
   w := floor(part * x * rr.bonus * 100) / 100;
   update public.kg_bets set win = win + w, live = live - part, at = x, done = (live - part) <= 0 where id = b.id;
   update public.kg_players set balance = balance + w where id = p.id;
-  return jsonb_build_object('ok', true, 'mult', x, 'win', w);
+  return public.kg_bet_json(rr.id, p.id, p_slot) || jsonb_build_object('mult', x, 'win', w);
 end $$;
 
 create or replace function public.kg_side(p_id uuid, p_secret uuid, p_amount numeric) returns jsonb
@@ -316,7 +324,7 @@ begin
   update public.kg_players set balance = balance - a where id = p.id and balance >= a;
   if not found then return jsonb_build_object('ok', false, 'error', 'Insufficient balance.'); end if;
   insert into public.kg_sides (round_id, player_id, amount) values (rr.id, p.id, a);
-  return jsonb_build_object('ok', true);
+  return jsonb_build_object('ok', true, 'balance', (select balance from public.kg_players where id = p.id));
 end $$;
 
 create or replace function public.kg_unside(p_id uuid, p_secret uuid) returns jsonb
@@ -329,7 +337,7 @@ begin
   delete from public.kg_sides where round_id = rr.id and player_id = p.id returning * into s;
   if s.round_id is null then return jsonb_build_object('ok', false, 'error', 'Nothing to cancel.'); end if;
   update public.kg_players set balance = balance + s.amount where id = p.id;
-  return jsonb_build_object('ok', true);
+  return jsonb_build_object('ok', true, 'balance', (select balance from public.kg_players where id = p.id));
 end $$;
 
 create or replace function public.kg_refill(p_id uuid, p_secret uuid) returns jsonb

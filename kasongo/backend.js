@@ -145,7 +145,7 @@
   function SupabaseBackend(cfg, h) {
     var base = cfg.supabaseUrl.replace(/\/$/, '') + '/rest/v1/rpc/', key = cfg.supabaseKey, STORE = 'kasongo_player_v1';
     var me = null, off = 0, synced = false, helloSent = false, timer = null, busy = false, again = false;
-    var st = null, roundId = null, myPrev = {}, sidePrev = 'null', feedPrev = {}, autoSent = {}, failures = 0;
+    var st = null, roundId = null, myPrev = {}, sidePrev = 'null', feedPrev = {}, autoSent = {}, failures = 0, bal = 0, pend = 0, epoch = 0;
     function rpc(fn, args) {
       return fetch(base + fn, { method: 'POST', headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, body: JSON.stringify(args || {}) })
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var e = new Error((j && j.message) || ('Server error ' + r.status)); e.code = j && j.code; throw e; } return j; }); });
@@ -167,11 +167,11 @@
     function poll() {
       if (!me) return;
       if (busy) { again = true; return; }
-      busy = true; var t0 = Date.now();
+      busy = true; var t0 = Date.now(), ep = epoch;
       rpc('kg_poll', cred({ p_hist: !helloSent })).then(function (j) {
         var t1 = Date.now(), o = j.state.serverTime - (t0 + t1) / 2;
         if (!synced || t1 - t0 < 400) { off = synced ? off * 0.8 + o * 0.2 : o; synced = true; }
-        failures = 0; process(j);
+        failures = 0; process(j, ep !== epoch || pend > 0);
       }).catch(function (e) {
         failures++;
         if (/Unknown player/.test(e.message)) { save(null); me = null; helloSent = false; start(); return; }
@@ -183,15 +183,15 @@
         schedule(failures ? 2000 : ph === 'running' ? 250 : ph === 'intro' ? 350 : 600);
       });
     }
-    function process(j) {
+    function process(j, stale) {
       var s = j.state;
       if (failures === 0 && helloSent) h.status('online');
       if (s.roundId !== roundId) { roundId = s.roundId; myPrev = {}; sidePrev = 'null'; feedPrev = {}; autoSent = {}; }
       st = s;
       if (!helloSent) { helloSent = true; h.hello({ id: j.key, balance: j.balance, state: s, history: j.history || [] }); }
       else h.state(s);
-      h.balance(+j.balance);
       if (h.online) h.online(j.online);
+      if (!stale) { bal = +j.balance; h.balance(bal);
       var seen = {};
       (j.my || []).forEach(function (b) {
         seen[b.slot] = 1; b.stake = +b.stake; b.live = +b.live; b.win = +b.win; b.auto = +b.auto; b.at = +b.at;
@@ -200,6 +200,7 @@
       Object.keys(myPrev).forEach(function (sl) { if (!seen[sl]) { delete myPrev[sl]; h.myBet({ slot: +sl, cancelled: true }); } });
       var sk = JSON.stringify(j.side || null);
       if (sk !== sidePrev) { sidePrev = sk; h.side(j.side ? { amount: +j.side.amount, result: +j.side.result } : null); }
+      }
       var now = {};
       (j.feed || []).forEach(function (r) {
         now[r.key] = r; var p = feedPrev[r.key];
@@ -216,16 +217,59 @@
       var m = Math.exp(st.growth * (Date.now() + off - st.startedAt) / 1000);
       Object.keys(myPrev).forEach(function (sl) {
         var b = JSON.parse(myPrev[sl]);
-        if (!b.done && b.auto >= 1.01 && m >= b.auto && !autoSent[sl]) { autoSent[sl] = 1; rpc('kg_cashout', cred({ p_slot: +sl, p_fraction: 1, p_at: b.auto })).then(poll, poll); }
+        if (!b.done && b.auto >= 1.01 && m >= b.auto && !autoSent[sl]) { autoSent[sl] = 1;
+          fast('kg_cashout', { p_slot: +sl, p_fraction: 1, p_at: b.auto }, null, function (r) {
+            if (r.bet) return setBet(r.bet);
+            b.win = Math.round((b.win + (+r.win)) * 100) / 100; b.live = 0; b.at = +r.mult; b.done = true; setBet(b); if (r.balance == null) setBal(bal + (+r.win));
+          }); }
       });
     }, 60);
     function act(fn, args) { if (!me) return Promise.resolve({ ok: false, error: 'Not connected yet.' }); return rpc(fn, cred(args)).then(function (r) { poll(); return r; }, function (e) { return { ok: false, error: e.message }; }); }
+    /* bets and cash-outs update the screen from their own reply (one trip), not from the next poll */
+    function norm(b) { return { slot: +b.slot, stake: +b.stake, live: +b.live, win: +b.win, done: !!b.done, lost: !!b.lost, auto: +b.auto, at: +b.at }; }
+    function setBet(b) { b = norm(b); myPrev[b.slot] = JSON.stringify(b); h.myBet(b); }
+    function setBal(v) { if (v != null && !isNaN(+v)) { bal = +v; h.balance(bal); } }
+    function fast(fn, args, optimistic, done, undo) {
+      if (!me) return Promise.resolve({ ok: false, error: 'Not connected yet.' });
+      pend++; epoch++; if (optimistic) optimistic();
+      return rpc(fn, cred(args)).then(function (r) { return r; }, function (e) { return { ok: false, error: e.message }; }).then(function (r) {
+        pend--; epoch++;
+        if (r && r.ok) { if (r.balance != null) setBal(r.balance); if (done) done(r); } else if (undo) undo();
+        return r || { ok: false, error: 'No reply from the server.' };
+      });
+    }
     this.live = true;
     this.now = function () { return Date.now() + off; };
-    this.placeBet = function (slot, amount, auto) { return act('kg_bet', { p_slot: slot, p_amount: amount, p_auto: auto || 0 }); };
-    this.cancelBet = function (slot) { return act('kg_cancel', { p_slot: slot }); };
-    this.cashOut = function (slot, f) { return act('kg_cashout', { p_slot: slot, p_fraction: f || 1, p_at: 0 }); };
-    this.placeSide = function (a) { return act('kg_side', { p_amount: a }); };
+    this.placeBet = function (slot, amount, auto) {
+      if (myPrev[slot]) return Promise.resolve({ ok: false, error: 'This panel already has a bet.' });
+      var a = Math.round(amount * 100) / 100, au = auto >= 1.01 ? Math.round(auto * 100) / 100 : 0, b0 = bal;
+      if (a > bal + 1e-9) return Promise.resolve({ ok: false, error: 'Insufficient balance.' });
+      var nb = { slot: slot, stake: a, live: a, win: 0, done: false, lost: false, auto: au, at: 0 };
+      return fast('kg_bet', { p_slot: slot, p_amount: a, p_auto: au },
+        function () { myPrev[slot] = JSON.stringify(nb); h.myBet(nb); bal = b0 - a; h.balance(bal); },
+        function (r) { setBet(r.bet || nb); },
+        function () { delete myPrev[slot]; h.myBet({ slot: slot, cancelled: true }); bal = b0; h.balance(bal); });
+    };
+    this.cancelBet = function (slot) {
+      var k = myPrev[slot]; if (!k) return Promise.resolve({ ok: false, error: 'Nothing to cancel.' });
+      var b = JSON.parse(k), b0 = bal;
+      return fast('kg_cancel', { p_slot: slot },
+        function () { delete myPrev[slot]; h.myBet({ slot: slot, cancelled: true }); bal = b0 + b.stake; h.balance(bal); },
+        null,
+        function () { setBet(b); bal = b0; h.balance(bal); });
+    };
+    this.cashOut = function (slot, f) {
+      var k = myPrev[slot]; if (!k || !st || st.phase !== 'running') return Promise.resolve({ ok: false, error: 'No running bet in this panel.' });
+      var b = JSON.parse(k), m = Math.floor(Math.exp(st.growth * (Date.now() + off - st.startedAt) / 1000) * 100) / 100;
+      /* the multiplier on screen when the button was pressed is the one paid, as long as the kombi was still running when the server got it */
+      return fast('kg_cashout', { p_slot: slot, p_fraction: f || 1, p_at: m >= 1.01 ? m : 0 }, null, function (r) {
+        if (r.bet) return setBet(r.bet);
+        var part = (f || 1) < 1 && b.live >= 0.02 ? Math.floor(b.live * 50) / 100 : b.live;
+        b.win = Math.round((b.win + (+r.win)) * 100) / 100; b.live = Math.round((b.live - part) * 100) / 100; b.at = +r.mult; b.done = b.live <= 0;
+        setBet(b); if (r.balance == null) setBal(bal + (+r.win));
+      });
+    };
+    this.placeSide = function (a) { return act('kg_side', { p_amount: a }).then(function (r) { if (r && r.ok && r.balance != null) setBal(r.balance); return r; }); };
     this.cancelSide = function () { return act('kg_unside', {}); };
     this.refill = function () { return act('kg_refill', {}); };
     this.playerName = function () { return me ? me.name : ''; };
