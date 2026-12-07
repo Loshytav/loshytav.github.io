@@ -1,0 +1,9 @@
+{
+  "name": "kasongo-kombi-chase-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Reference game server for Kasongo Kombi Chase (BezBets)",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "ws": "^8.18.0" }
+}
