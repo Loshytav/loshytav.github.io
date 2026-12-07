@@ -44,7 +44,7 @@
       emit: function (type, data, pid) {
         if (pid && pid !== ME) return;
         if (data && typeof data === 'object') data = JSON.parse(JSON.stringify(data));
-        if (type === 'state') { onState(data); h.state(data); }
+        if (type === 'state') { onState(data); reactTo(data); h.state(data); }
         else if (type === 'balance') h.balance(data.balance);
         else if (type === 'myBet') h.myBet(data);
         else if (type === 'side') h.side(data);
@@ -66,6 +66,19 @@
         }
       }
     }
+    /* demo chat: simulated players talk now and then, and react to the result */
+    var chatId = 0, LINES = ['Kasongo ndiyani manje \uD83D\uDE02', 'Tow truck yauya!! \uD83D\uDE9A', 'cash out at 2x guys, dont be greedy', 'eish towed again \uD83D\uDE29', 'This kombi has no brakes \uD83D\uDE02',
+      'golden round please \uD83D\uDE4F', 'who cashed at 10x?? teach me', 'Kasongo drive faster!!', 'small small 1.5x every round \uD83D\uDCB0', 'BezBets yakarongeka', 'Ndatora 3x \uD83D\uDD25', 'next round is a big one, I feel it',
+      'aaah I cashed too early', 'Kombi ride to the moon \uD83D\uDE80', 'Hello everyone from Byo \uD83D\uDC4B', 'Mr Kasongo please pay your fines \uD83D\uDE02'];
+    function botSay(text) { var n = NAMES[Math.random() * NAMES.length | 0]; h.chat && h.chat([{ id: ++chatId, name: root.KasongoEngine.maskName(n), key: 'b' + n.length, text: text, at: Date.now() }]); }
+    (function chatter() { setTimeout(function () { botSay(LINES[Math.random() * LINES.length | 0]); chatter(); }, 4000 + Math.random() * 9000); })();
+    setTimeout(function () { botSay('Hello everyone from Byo \uD83D\uDC4B'); botSay('Kasongo ndiyani manje \uD83D\uDE02'); }, 600);
+    var lastCrash = 0;
+    function reactTo(s) {
+      if (s.phase !== 'crashed' || s.roundId === lastCrash || Math.random() < .45) return; lastCrash = s.roundId;
+      var x = s.crashPoint;
+      setTimeout(function () { botSay(x < 1.2 ? ['eish ' + x.toFixed(2) + 'x \uD83D\uDE29', 'Kasongo why!!', 'instant tow \uD83D\uDE2D'][Math.random() * 3 | 0] : x >= 10 ? [x.toFixed(2) + 'x!!! \uD83D\uDD25\uD83D\uDD25', 'who held to ' + Math.floor(x) + 'x??', 'that was a big one \uD83D\uDE80'][Math.random() * 3 | 0] : ['nice one', 'got my ' + Math.min(2, x).toFixed(1) + 'x \uD83D\uDCB0', 'again again'][Math.random() * 3 | 0]); }, 700 + Math.random() * 1500);
+    }
     var hello = engine.join(ME, 'You', cfg.demoBalance || 1000);
     engine.start().then(function () { h.hello({ id: ME, balance: hello.balance, state: engine.publicState(), history: engine.history }); });
     setInterval(function () {
@@ -82,6 +95,14 @@
     this.placeSide = function (a) { return P(engine.placeSide(ME, a)); };
     this.cancelSide = function () { return P(engine.cancelSide(ME)); };
     this.refill = function () { engine.demoSetBalance(ME, cfg.demoBalance || 1000); return P({ ok: true }); };
+    var lastMine = 0;
+    this.sendChat = function (text) {
+      text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+      if (!text) return P({ ok: false, error: 'Type a message first.' });
+      if (Date.now() - lastMine < 2000) return P({ ok: false, error: 'Slow down a little.' });
+      lastMine = Date.now(); h.chat && h.chat([{ id: ++chatId, name: 'You', key: 'me', mine: true, text: text, at: Date.now() }]); return P({ ok: true });
+    };
+    this.chatOpen = function () {};
     this.demo = {
       force: function (cp, bonus) { engine.demoForce(cp, bonus); },
       speed: function (s) { engine.demoSpeed(s); },
@@ -97,7 +118,7 @@
 
   /* ======================= LIVE ======================= */
   function LiveBackend(cfg, h) {
-    var ws = null, off = 0, synced = false, rid = 1, pending = {}, retry = 0;
+    var ws = null, off = 0, synced = false, rid = 1, pending = {}, retry = 0, myKey = '';
     function connect() {
       h.status('connecting');
       var url = cfg.wsUrl + (cfg.token ? (cfg.wsUrl.indexOf('?') < 0 ? '?' : '&') + 'token=' + encodeURIComponent(cfg.token) : '');
@@ -109,12 +130,13 @@
         var msg; try { msg = JSON.parse(ev.data); } catch (e) { return; }
         if (msg.serverTime) { var o = msg.serverTime - Date.now(); off = synced ? off * 0.8 + o * 0.2 : o; synced = true; }
         switch (msg.t) {
-          case 'hello': h.hello(msg); break;
+          case 'hello': myKey = msg.id; h.hello(msg); break;
           case 'state': h.state(msg); break;
           case 'balance': h.balance(msg.balance); break;
           case 'myBet': h.myBet(msg); break;
           case 'side': h.side(msg.result === undefined ? null : msg); break;
           case 'feed': h.feed(msg); break;
+          case 'chat': if (h.chat) h.chat((msg.msgs || [msg.msg]).filter(Boolean).map(function (m) { m.mine = m.key === myKey; return m; })); break;
           case 'reply': if (pending[msg.id]) { pending[msg.id](msg); delete pending[msg.id]; } break;
         }
       };
@@ -134,6 +156,8 @@
     this.cashOut = function (slot, f) { return send('cashout', { slot: slot, fraction: f || 1 }); };
     this.placeSide = function (a) { return send('side', { amount: a }); };
     this.cancelSide = function () { return send('unside', {}); };
+    this.sendChat = function (text) { return send('chat', { text: String(text || '') }); };
+    this.chatOpen = function () {};
     this.demo = null;
     connect();
   }
@@ -271,6 +295,25 @@
     };
     this.placeSide = function (a) { return act('kg_side', { p_amount: a }).then(function (r) { if (r && r.ok && r.balance != null) setBal(r.balance); return r; }); };
     this.cancelSide = function () { return act('kg_unside', {}); };
+    /* chat: read every 1.5 s while the chat is open, every 5 s while it is closed (for the unread count) */
+    var chatAfter = 0, chatOpen = false, chatTimer = null, chatBusy = false;
+    function chatPoll() {
+      clearTimeout(chatTimer);
+      if (chatBusy) return; chatBusy = true;
+      rpc('kg_chat_poll', { p_after: chatAfter }).then(function (list) {
+        list = (list || []).filter(function (m) { return m.id > chatAfter; });
+        if (list.length) { chatAfter = list[list.length - 1].id; if (h.chat) h.chat(list.map(function (m) { m.mine = me && m.key === me.key; return m; })); }
+      }).catch(function () {}).then(function () { chatBusy = false; chatTimer = setTimeout(chatPoll, document.hidden ? 15000 : chatOpen ? 1500 : 5000); });
+    }
+    setTimeout(chatPoll, 300);
+    this.chatOpen = function (on) { chatOpen = !!on; if (on) chatPoll(); };
+    this.sendChat = function (text) {
+      if (!me) return Promise.resolve({ ok: false, error: 'Not connected yet.' });
+      return rpc('kg_chat_send', cred({ p_text: String(text || '').slice(0, 300) })).then(function (r) {
+        if (r && r.ok && r.msg && h.chat) { r.msg.mine = true; h.chat([r.msg]); }
+        return r;
+      }, function (e) { return { ok: false, error: e.message }; });
+    };
     this.refill = function () { return act('kg_refill', {}); };
     this.playerName = function () { return me ? me.name : ''; };
     this.demo = null;

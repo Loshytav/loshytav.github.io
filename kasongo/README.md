@@ -40,7 +40,8 @@ The engine already runs both modes:
 - Every table is locked with row level security. The browser can only call the `kg_*` functions, using the public (publishable) key in `index.html`.
 - The crash point and server seed never leave the database until the round ends.
 - Rounds advance from the clock. Whichever player calls next moves the game forward, and an advisory lock means only one call does it at a time. Auto cash-outs are always paid at settlement, even if the player has left.
-- Settings such as timings, house edge, golden-round chance, bet limits and starting credits live in the `kg_config` table (one row). The defaults are a 7.5% house edge and 3% golden rounds, which gives about 96% RTP overall.
+- Settings such as timings, house edge, golden-round chance, bet limits and starting credits live in the `kg_config` table (one row). The online game currently runs **launch promotion settings**: a 6% house edge and golden rounds in 1 of 25 rounds (a quarter of them ×3), about **98.7% RTP**. Return to the standard 7.5% / 3% / 0.3 (about 96%) after the promotion: `update kg_config set house_edge = 0.075, bonus_chance = 0.03, bonus_x3_share = 0.3;` Each round stores the settings it was played with, so older rounds still verify.
+- **Chat:** `kg_chat_send` (2-second and 12-per-minute limits, links and phone numbers masked, 160 characters) and `kg_chat_poll`. Messages older than a day are deleted. Add moderation (mute, report, word filter) before a big public launch.
 - Players are anonymous, identified by an id and secret stored in their browser. For real money, replace this with BezBets login and wallet calls.
 - The screen polls `kg_poll` about 2–4 times a second. That is fine for demos with tens of players. For large crowds, move the feed to Supabase Realtime, or use the WebSocket server.
 
@@ -135,10 +136,11 @@ Round timeline (defaults):
 |---|---|---|
 | 0.15 (demo) | 0.04 | **≈ 114.7% — loses money** |
 | 0.02 | 0.064 | ≈ 96.0% |
-| 0.03 | 0.075 | ≈ 96.0% |
+| 0.03 | 0.075 | ≈ 96.0% (standard) |
+| 0.04 (x3 share 0.25) | 0.06 | ≈ 98.7% (launch promotion) |
 | 0 (no golden rounds) | 0.04 | 96.0% |
 
-- **Tow truck bet:** wins when the crash point is below 2.00×. That happens with probability 0.52, and it pays 1.84×, so its RTP is 95.7%.
+- **Tow truck bet:** wins when the crash point is below 2.00×. That happens with probability 0.52, and it pays 1.84×, so its RTP is 95.7% (97.5% with the 6% promotion edge, where the probability is 0.53).
 
 ## 7. Provably fair
 

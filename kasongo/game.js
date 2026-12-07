@@ -311,6 +311,7 @@ B=window.KasongoBackend.create(CFG,{
   if(sd&&prev&&prev.result===0&&sd.result>0){notify({title:'TOW TRUCK BET WON',mult:1.84,win:sd.result,tow:true});S.coin()}
   else if(sd&&prev&&prev.result===0&&sd.result<0)floatT('Tow bet lost',260,200,'#ff7b7b',18)},
  feed:onFeed,
+ chat:function(l){chatAdd(l)},
  status:function(s){var was=conn;conn=s;if(s==='offline'&&was==='online')setMsg('Connection lost. Reconnecting\u2026','lose');else if(s==='online'&&was==='offline')setMsg('Reconnected.','win')}
 });
 function celebrate(w,x,slot,partial){
@@ -362,7 +363,7 @@ function onFeed(e){
   var i=0;while(i<feedOrder.length&&feedRows[feedOrder[i]].amount>=r.amount)i++;feedOrder.splice(i,0,k);r.el=mkRow(r);var host=$('feedAll');host.insertBefore(r.el,host.children[i]||null)}
  else if(e.type==='cancel'){if(!r)return;r.el.remove();delete feedRows[k];feedOrder.splice(feedOrder.indexOf(k),1)}
  else if(e.type==='cashout'){if(!r)return;r.win=Math.round((r.win+e.win)*100)/100;r.mult=e.mult;r.st=e.done?'won':'part';updRow(r,true);
-  topWins.push({name:r.name,amount:r.amount,mult:e.mult*(e.bonus||1),win:e.win,mine:r.mine});topWins.sort(function(a,b){return b.win-a.win});topWins=topWins.slice(0,25);topDirty=true}
+  topWins.push({name:r.name,amount:r.amount,mult:e.mult*(e.bonus||1),win:e.win,mine:r.mine});bigWin(r,e);topWins.sort(function(a,b){return b.win-a.win});topWins=topWins.slice(0,25);topDirty=true}
  else if(e.type==='lost'){if(!r)return;r.st=r.win>0?'won':'lost';updRow(r)}
  sumDirty=true;
 }
@@ -679,7 +680,7 @@ function ui(now){
   s.a.disabled=!!b;s.ack.disabled=!!b;s.ac.disabled=!!b;
  }
  if(now-lastUi>150){lastUi=now;if(sumDirty||topDirty){sumDirty=false;renderSummary()}
-  $('plCount').textContent=feedOrder.length;$('plOnline').textContent=onlineN?onlineN+' online':'';$('refill').classList.toggle('hide',!(B.refill&&rs&&bal<1&&state!=='run'));
+  $('plCount').textContent=feedOrder.length;$('plOnline').textContent=onlineN?onlineN+' online':'';$('chatOnline').textContent=onlineN?onlineN+' online':'';$('refill').classList.toggle('hide',!(B.refill&&rs&&bal<1&&state!=='run'));
   var s1=hist.slice(0,20).map(chipHtml).join(''),h=$('hist');
   if(h.dataset.k!==s1){h.dataset.k=s1;h.innerHTML=s1||'<span class="chip">No results yet</span>';$('histGrid').innerHTML=s1}}
 }
@@ -692,10 +693,48 @@ function openFair(h){fairCur=h;$('fRid').textContent=h.roundId;$('fCp').textCont
  $('fHash').textContent=h.hash;$('fSeed').textContent=h.serverSeed;$('fCs').textContent=h.clientSeed+':'+h.roundId;$('fOut').textContent=h.forced?'This round was forced from the presenter controls (demo only), so it is not a fair round.':'';$('fOut').className='';$('fair').classList.remove('hide')}
 $('fClose').onclick=function(){$('fair').classList.add('hide')};
 $('fair').onclick=function(e){if(e.target===this)this.classList.add('hide')};
-$('fVerify').onclick=function(){var h=fairCur,C=window.KasongoCrypto,cfgE=Object.assign({},window.KasongoEngine.DEFAULTS,CFG.engine||{},rs&&rs.houseEdge!=null?{houseEdge:rs.houseEdge,bonusChance:rs.bonusChance,bonusX3Share:rs.bonusX3Share,maxMultiplier:+rs.maxMultiplier}:{});if(!h||!C.ok){$('fOut').textContent='Verification needs a secure (https) page.';return}
+$('fVerify').onclick=function(){var h=fairCur,C=window.KasongoCrypto,cfgE=Object.assign({},window.KasongoEngine.DEFAULTS,CFG.engine||{},rs&&rs.houseEdge!=null?{houseEdge:rs.houseEdge,bonusChance:rs.bonusChance,bonusX3Share:rs.bonusX3Share,maxMultiplier:+rs.maxMultiplier}:{});if(h&&h.houseEdge!=null){cfgE.houseEdge=+h.houseEdge;cfgE.bonusChance=+h.bonusChance;cfgE.bonusX3Share=+h.bonusX3Share}if(!h||!C.ok){$('fOut').textContent='Verification needs a secure (https) page.';return}
  Promise.all([C.sha256(h.serverSeed),C.hmac(h.serverSeed,h.clientSeed+':'+h.roundId)]).then(function(v){var o=window.KasongoEngine.outcomeFromHmac(v[1],cfgE),okH=v[0]===h.hash,okC=Math.abs(o.crashPoint-h.crashPoint)<1e-9&&o.bonus===h.bonus;
   $('fOut').className=okH&&okC?'good':'bad';
   $('fOut').textContent=(okH?'✓ Seed matches the hash published before the round. ':'✗ Seed does not match the hash. ')+(okC?'✓ Result recalculates to '+fx(o.crashPoint)+'x'+(o.bonus>1?' golden x'+o.bonus:'')+'.':'✗ Recalculated '+fx(o.crashPoint)+'x'+(h.forced?' (round was forced in demo mode).':'.'))})};
+
+
+/* ================= CHAT ================= */
+var chatOn=false,chatUnread=0,chatSeen={},chatSys=0,lastSys=0;
+function chatTime(t){var d=new Date(t||Date.now());return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
+function chatAdd(list){
+ var L=$('chatList'),near=L.scrollHeight-L.scrollTop-L.clientHeight<80,added=0;
+ list.forEach(function(m){
+  var k=(m.sys?'s':'m')+m.id;if(chatSeen[k])return;chatSeen[k]=1;added++;
+  var row=document.createElement('div');row.className='cm'+(m.sys?' sys':m.mine?' me':'');
+  var bd=document.createElement('div');bd.className='bd';
+  if(!m.sys){var nm=m.mine?'You':(m.name||'Player'),av=document.createElement('i');av.className='av';av.style.background='hsl('+hue(nm==='You'?'me':nm)+',55%,42%)';av.textContent=nm.charAt(0).toUpperCase();row.appendChild(av);
+   var hd=document.createElement('div');hd.className='nm';var sp=document.createElement('span');sp.textContent=nm;var tm=document.createElement('time');tm.textContent=chatTime(m.at);hd.appendChild(sp);hd.appendChild(tm);bd.appendChild(hd)}
+  var tx=document.createElement('div');tx.className='tx';tx.textContent=m.text;bd.appendChild(tx);row.appendChild(bd);L.appendChild(row);
+  if(!chatOn&&!m.mine&&!m.sys)chatUnread++;
+ });
+ while(L.children.length>80)L.removeChild(L.firstChild);
+ if(added&&(near||list.some(function(m){return m.mine})))L.scrollTop=L.scrollHeight;
+ chatBadge();
+}
+function chatBadge(){var b=$('chatBadge');b.textContent=chatUnread>99?'99+':chatUnread;b.classList.toggle('hide',chatOn||!chatUnread)}
+function bigWin(r,e){var x=e.mult*(e.bonus||1),now=Date.now();if(x<10||now-lastSys<2500)return;lastSys=now;
+ chatAdd([{sys:true,id:++chatSys,text:'🏆 '+(r.mine?'You':r.name)+' cashed out at '+fx(x)+'x and won '+cf(e.win)+'!'}])}
+function setChat(on){chatOn=on;$('chat').classList.toggle('hide',!on);document.body.classList.toggle('chaton',on);$('chatBtn').classList.toggle('on',on);$('chatBtn').setAttribute('aria-expanded',String(on));
+ if(on){chatUnread=0;var L=$('chatList');L.scrollTop=L.scrollHeight;if(window.matchMedia('(min-width:1100px)').matches)$('chatIn').focus()}
+ fitChat();chatBadge();if(B&&B.chatOpen)B.chatOpen(on);try{localStorage.setItem('kasongo_chat_open',on?'1':'0')}catch(err){}
+ window.dispatchEvent(new Event('resize'))}
+/* on phones the chat sits under the bet buttons so Bet / Cash out stay reachable */
+function fitChat(){var c=$('chat');if(!chatOn||window.matchMedia('(min-width:1100px)').matches){c.style.height='';return}
+ if(window.scrollY>0)window.scrollTo(0,0);var sb=document.querySelector('.sb'),top=sb?sb.getBoundingClientRect().bottom+8:innerHeight*.42;c.style.height=Math.max(250,Math.round(innerHeight-top))+'px'}
+window.addEventListener('resize',function(){if(chatOn)fitChat()});
+$('chatBtn').onclick=function(){setChat(!chatOn)};$('chatClose').onclick=function(){setChat(false)};
+$('chatForm').onsubmit=function(ev){ev.preventDefault();var inp=$('chatIn'),v=inp.value.trim(),note=$('chatNote');if(!v||!B||!B.sendChat)return;
+ $('chatSend').disabled=true;B.sendChat(v).then(function(r){$('chatSend').disabled=false;if(r&&r.ok){inp.value='';note.className='chn';note.textContent='Be respectful. No links or phone numbers.'}else{note.className='chn err';note.textContent=(r&&r.error)||'Message not sent.'}})};
+$('chatQuick').addEventListener('click',function(ev){var b=ev.target.closest('button');if(!b)return;var inp=$('chatIn'),t=b.textContent;
+ if(t.length>3){inp.value=t;$('chatForm').requestSubmit?$('chatForm').requestSubmit():$('chatForm').onsubmit(new Event('submit'))}else{inp.value=(inp.value+t).slice(0,160);if(window.matchMedia('(min-width:1100px)').matches)inp.focus()}});
+document.addEventListener('keydown',function(ev){if(ev.key==='Escape'&&chatOn)setChat(false)});
+try{if(localStorage.getItem('kasongo_chat_open')==='1'&&window.matchMedia('(min-width:1100px)').matches)setTimeout(function(){setChat(true)},0)}catch(err){}
 
 /* ================= LOOP ================= */
 var last=performance.now();

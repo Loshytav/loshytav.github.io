@@ -13,9 +13,9 @@ create table public.kg_config (
   crash_ms int not null default 4400,
   growth double precision not null default 0.12,
   max_mult numeric not null default 100000,
-  house_edge double precision not null default 0.075,
-  bonus_chance double precision not null default 0.03,
-  bonus_x3_share double precision not null default 0.3,
+  house_edge double precision not null default 0.06,
+  bonus_chance double precision not null default 0.04,
+  bonus_x3_share double precision not null default 0.25,
   tow_line numeric not null default 2,
   tow_pay numeric not null default 1.84,
   min_bet numeric not null default 1,
@@ -48,7 +48,10 @@ create table public.kg_rounds (
   starts_at timestamptz not null,
   crash_at timestamptz not null,
   next_at timestamptz not null,
-  settled boolean not null default false
+  settled boolean not null default false,
+  house_edge double precision,
+  bonus_chance double precision,
+  bonus_x3_share double precision
 );
 
 create table public.kg_bets (
@@ -118,9 +121,10 @@ begin
   rv := e + make_interval(secs => (case when b > 1 then c.bonus_intro_ms else 0 end) / 1000.0);
   st := rv + make_interval(secs => c.intro_ms / 1000.0);
   ca := st + make_interval(secs => ln(cp::double precision) / c.growth);
-  insert into public.kg_rounds (id, seed, hash, client_seed, crash_point, bonus, betting_at, ends_at, reveal_at, starts_at, crash_at, next_at)
+  insert into public.kg_rounds (id, seed, hash, client_seed, crash_point, bonus, betting_at, ends_at, reveal_at, starts_at, crash_at, next_at, house_edge, bonus_chance, bonus_x3_share)
   values (rid, s, encode(extensions.digest(s, 'sha256'), 'hex'), c.client_seed, cp, b, t0, e, rv, st, ca,
-          ca + make_interval(secs => (c.crash_ms + case when cp >= c.max_mult then 1100 else 0 end) / 1000.0))
+          ca + make_interval(secs => (c.crash_ms + case when cp >= c.max_mult then 1100 else 0 end) / 1000.0),
+          c.house_edge, c.bonus_chance, c.bonus_x3_share)
   returning * into rr;
   return rr;
 end $$;
@@ -251,7 +255,8 @@ begin
   );
   if p_hist then
     j := j || jsonb_build_object('history', coalesce((select jsonb_agg(jsonb_build_object('roundId', id, 'crashPoint', crash_point, 'bonus', bonus, 'hash', hash,
-           'serverSeed', seed, 'clientSeed', client_seed, 'forced', false) order by id desc)
+           'serverSeed', seed, 'clientSeed', client_seed, 'forced', false,
+           'houseEdge', house_edge, 'bonusChance', bonus_chance, 'bonusX3Share', bonus_x3_share) order by id desc)
            from (select * from public.kg_rounds where crash_at <= clock_timestamp() order by id desc limit 20) h), '[]'::jsonb));
   end if;
   return j;
@@ -352,8 +357,51 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
+
+/* ---------------- chat ---------------- */
+create table public.kg_chat (
+  id bigserial primary key,
+  player_id uuid references public.kg_players(id) on delete set null,
+  name text not null,
+  body text not null,
+  created_at timestamptz not null default now()
+);
+create index on public.kg_chat (player_id, created_at);
+alter table public.kg_chat enable row level security;
+
+create or replace function public.kg_chat_send(p_id uuid, p_secret uuid, p_text text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare p public.kg_players; t text; r public.kg_chat;
+begin
+  p := public.kg_auth(p_id, p_secret);
+  t := regexp_replace(coalesce(p_text, ''), '[[:cntrl:]]', ' ', 'g');
+  t := regexp_replace(t, '(https?://|www\.)\S*', '***', 'gi');
+  t := regexp_replace(t, '\m[A-Za-z0-9-]+\.(com|net|org|co|zw|io|me|ly|link|xyz|info|biz)(\.[a-z]{2})?\M\S*', '***', 'gi');
+  t := regexp_replace(t, '(\+?\d[\d\s-]{7,}\d)', '***', 'g');
+  t := btrim(regexp_replace(t, '\s+', ' ', 'g'));
+  t := left(t, 160);
+  if length(t) = 0 then return jsonb_build_object('ok', false, 'error', 'Type a message first.'); end if;
+  if exists (select 1 from public.kg_chat where player_id = p.id and created_at > now() - interval '2 seconds') then
+    return jsonb_build_object('ok', false, 'error', 'Slow down a little.');
+  end if;
+  if (select count(*) from public.kg_chat where player_id = p.id and created_at > now() - interval '1 minute') >= 12 then
+    return jsonb_build_object('ok', false, 'error', 'Too many messages. Wait a minute.');
+  end if;
+  insert into public.kg_chat (player_id, name, body) values (p.id, public.kg_mask(p.name), t) returning * into r;
+  delete from public.kg_chat where created_at < now() - interval '1 day';
+  return jsonb_build_object('ok', true, 'msg', jsonb_build_object('id', r.id, 'name', r.name, 'text', r.body, 'key', public.kg_key(p.id), 'at', public.kg_ms(r.created_at)));
+end $$;
+
+-- newest messages after p_after (or the last 40 when p_after is 0)
+create or replace function public.kg_chat_poll(p_after bigint default 0) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'text', body, 'key', case when player_id is null then '' else public.kg_key(player_id) end, 'at', public.kg_ms(created_at)) order by id), '[]'::jsonb)
+  from (select * from public.kg_chat where id > coalesce(p_after, 0) order by id desc limit 40) m
+$$;
+
 revoke all on all functions in schema public from public, anon, authenticated;
 grant execute on function public.kg_join(text, uuid, uuid), public.kg_poll(uuid, uuid, boolean),
   public.kg_bet(uuid, uuid, int, numeric, numeric), public.kg_cancel(uuid, uuid, int),
   public.kg_cashout(uuid, uuid, int, numeric, numeric), public.kg_side(uuid, uuid, numeric),
-  public.kg_unside(uuid, uuid), public.kg_refill(uuid, uuid) to anon, authenticated;
+  public.kg_unside(uuid, uuid), public.kg_refill(uuid, uuid),
+  public.kg_chat_send(uuid, uuid, text), public.kg_chat_poll(bigint) to anon, authenticated;

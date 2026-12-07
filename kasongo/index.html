@@ -54,6 +54,7 @@ window.KASONGO_CONFIG = {
  <div class="ttl">KASONGO<em>KOMBI CHASE</em></div>
  <div class="balb"><small>Balance</small><span class="bal" id="bal">0.00</span></div>
  <button class="refill hide" id="refill">+ Free credits</button>
+ <button class="chatb" id="chatBtn" aria-label="Open chat" aria-expanded="false" aria-controls="chat">&#x1F4AC;<span>Chat</span><b class="cbadge hide" id="chatBadge">0</b></button>
  <button class="ib" id="snd" aria-label="Sound on" title="Sound">&#x1F50A;</button>
  <button class="ib" id="rulesBtn" aria-label="How to play" title="How to play">?</button>
 </header>
@@ -183,6 +184,44 @@ canvas{width:100%;aspect-ratio:16/9;display:block;border-radius:14px;border:1px 
 #fOut{margin-top:10px;font-size:13px}#fOut.good{color:#4ade80}#fOut.bad{color:#ff7b7b}
 </style>
 <style>
+.chatb{position:relative;display:flex;align-items:center;gap:6px;height:40px;padding:0 12px;border-radius:20px;background:#1d1d24;border:1px solid var(--line);font-weight:800;font-size:14px}
+.chatb.on{background:var(--red);border-color:var(--red)}
+.cbadge{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:var(--gold);color:#2a1d00;font-size:11px;line-height:19px;text-align:center}
+.chat{position:fixed;z-index:40;left:0;right:0;bottom:0;height:58vh;display:flex;flex-direction:column;background:linear-gradient(180deg,#18181e,#101014);border:1px solid var(--line);border-bottom:0;border-radius:18px 18px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.6);animation:chatUp .28s cubic-bezier(.2,.9,.3,1.1)}
+@keyframes chatUp{from{transform:translateY(100%)}to{transform:none}}
+.chh{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line)}
+.chh b{font-size:15px}.chh small{color:var(--mu);margin-left:8px;font-weight:600}
+.chh button{font-size:20px;line-height:1;padding:4px 10px;border-radius:10px;background:#24242c}
+.chl{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px;overscroll-behavior:contain}
+.cm{display:flex;gap:8px;align-items:flex-start;animation:cmIn .25s ease-out}
+@keyframes cmIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.cm .av{flex:0 0 28px;height:28px;border-radius:50%;display:grid;place-items:center;font:800 12px system-ui;color:#fff;font-style:normal}
+.cm .bd{background:#202028;border:1px solid #2c2c36;border-radius:4px 14px 14px 14px;padding:6px 10px;max-width:84%;min-width:0}
+.cm .nm{font-size:11px;font-weight:800;color:#b9b9c6;display:flex;gap:8px}.cm .nm time{color:#6f6f7c;font-weight:600}
+.cm .tx{font-size:14px;color:#f1f1f5;word-wrap:break-word;overflow-wrap:anywhere;white-space:pre-wrap}
+.cm.me{flex-direction:row-reverse}.cm.me .bd{background:#3a1216;border-color:#6d1f25;border-radius:14px 4px 14px 14px}.cm.me .nm{justify-content:flex-end;color:#ffb3b8}
+.cm.sys{justify-content:center}.cm.sys .bd{background:rgba(255,196,0,.1);border-color:rgba(255,196,0,.35);border-radius:12px;text-align:center;max-width:94%}.cm.sys .tx{font-size:12px;color:#ffd75e;font-weight:700}
+.chq{display:flex;gap:6px;padding:6px 12px 0;overflow-x:auto}.chq button{flex:0 0 auto;padding:5px 9px;border-radius:14px;background:#22222a;border:1px solid var(--line);font-size:13px}
+.chf{display:flex;gap:8px;padding:8px 12px 6px}
+.chf input{flex:1;min-width:0;background:#0d0d10;border:1px solid var(--line);border-radius:22px;padding:11px 14px;color:#fff;font-size:16px}
+.chf input:focus{outline:none;border-color:var(--red)}
+.chf button{flex:0 0 auto;width:46px;height:46px;border-radius:50%;background:var(--red);color:#fff;font-size:18px;font-weight:900}
+.chn{font-size:11px;color:#6f6f7c;text-align:center;padding:0 12px 8px;min-height:15px}.chn.err{color:#ff8a8a}
+@media(max-width:480px){.chatb span{display:none}.chatb{width:34px;height:34px;padding:0;justify-content:center}}
+@media (min-width:1100px){
+ .chat{left:auto;top:0;bottom:0;right:0;width:340px;height:auto;border-radius:0;border:0;border-left:1px solid var(--line);box-shadow:-12px 0 40px rgba(0,0,0,.5);animation:chatIn .28s cubic-bezier(.2,.9,.3,1)}
+ @keyframes chatIn{from{transform:translateX(100%)}to{transform:none}}
+ body.chaton{padding-right:340px}
+}
+</style>
+<aside class="chat hide" id="chat" aria-label="Player chat">
+ <div class="chh"><span><b>Chat</b><small id="chatOnline"></small></span><button id="chatClose" aria-label="Close chat">&times;</button></div>
+ <div class="chl" id="chatList" aria-live="polite"></div>
+ <div class="chq" id="chatQuick"><button>&#x1F525;</button><button>&#x1F602;</button><button>&#x1F4B0;</button><button>&#x1F690;</button><button>&#x1F69A;</button><button>&#x1F64F;</button><button>Go Kasongo!</button><button>Cash out!</button></div>
+ <form class="chf" id="chatForm" autocomplete="off"><input id="chatIn" maxlength="160" placeholder="Say something nice&hellip;" aria-label="Chat message"><button id="chatSend" aria-label="Send">&#x27A4;</button></form>
+ <div class="chn" id="chatNote">Be respectful. No links or phone numbers.</div>
+</aside>
+<style>
 /* Desktop: all bets in a column on the left, game on the right */
 @media (min-width:1100px){
  .wrap{max-width:1340px;display:grid;grid-template-columns:330px minmax(0,1fr);column-gap:14px;align-items:start}
@@ -233,8 +272,8 @@ canvas{width:100%;aspect-ratio:16/9;display:block;border-radius:14px;border:1px 
 </div>
 
 </div>
-<script src="engine-core.js?v=1796651205"></script>
-<script src="backend.js?v=1796651205"></script>
-<script src="game.js?v=1796651205"></script>
+<script src="engine-core.js?v=1796651941"></script>
+<script src="backend.js?v=1796651941"></script>
+<script src="game.js?v=1796651941"></script>
 </body>
 </html>

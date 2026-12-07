@@ -44,7 +44,8 @@ const nodeCrypto = {
 const sockets = new Map(); // pid -> Set(ws)
 function sendTo(ws, obj) { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); }
 const engine = new Engine({
-  config: { bonusChance: Number(process.env.BONUS_CHANCE || 0.15) },
+  // promotional settings (about 98.7% return): 6% house edge, golden round 1 in 25 (x3 in a quarter of them)
+  config: { houseEdge: Number(process.env.HOUSE_EDGE || 0.06), bonusChance: Number(process.env.BONUS_CHANCE || 0.04), bonusX3Share: Number(process.env.BONUS_X3_SHARE || 0.25) },
   crypto: nodeCrypto,
   wallet,
   emit(type, data, pid) {
@@ -69,6 +70,29 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(f).pipe(res);
 });
 
+/* ---------- chat (add moderation / reporting before a public launch) ---------- */
+const chatLog = [], lastChat = new Map();
+let chatId = 0;
+function cleanText(t) {
+  return String(t || '').replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/(https?:\/\/|www\.)\S*/gi, '***')
+    .replace(/\b[a-z0-9-]+\.(com|net|org|co|zw|io|me|ly|link|xyz|info|biz)(\.[a-z]{2})?\b\S*/gi, '***')
+    .replace(/\+?\d[\d\s-]{7,}\d/g, '***')
+    .replace(/\s+/g, ' ').trim().slice(0, 160);
+}
+function chat(user, text) {
+  const t = cleanText(text);
+  if (!t) return { ok: false, error: 'Type a message first.' };
+  const now = Date.now(), times = (lastChat.get(user.id) || []).filter((x) => now - x < 60000);
+  if (times.length && now - times[times.length - 1] < 2000) return { ok: false, error: 'Slow down a little.' };
+  if (times.length >= 12) return { ok: false, error: 'Too many messages. Wait a minute.' };
+  times.push(now); lastChat.set(user.id, times);
+  const msg = { id: ++chatId, name: Engine.maskName(user.name), key: hashKey(user.id), text: t, at: now };
+  chatLog.push(msg); if (chatLog.length > 40) chatLog.shift();
+  wss.clients.forEach((ws) => sendTo(ws, { t: 'chat', msg }));
+  return { ok: true };
+}
+
 const wss = new WebSocketServer({ server, path: '/ws' });
 wss.on('connection', (ws, req) => {
   const user = authenticate(req);
@@ -77,6 +101,7 @@ wss.on('connection', (ws, req) => {
   sockets.get(user.id).add(ws);
   const j = engine.join(user.id, user.name, 0);
   sendTo(ws, { t: 'hello', serverTime: Date.now(), id: hashKey(user.id), balance: balances.get(user.id), state: j.state, history: j.history });
+  if (chatLog.length) sendTo(ws, { t: 'chat', msgs: chatLog });
   ws.on('message', (raw) => {
     let m; try { m = JSON.parse(raw); } catch (e) { return; }
     let r = { ok: false, error: 'Unknown request.' };
@@ -85,6 +110,7 @@ wss.on('connection', (ws, req) => {
     else if (m.t === 'cashout') r = engine.cashOut(user.id, m.slot, m.fraction);
     else if (m.t === 'side') r = engine.placeSide(user.id, m.amount);
     else if (m.t === 'unside') r = engine.cancelSide(user.id);
+    else if (m.t === 'chat') r = chat(user, m.text);
     sendTo(ws, Object.assign({ t: 'reply', id: m.id, serverTime: Date.now() }, { ok: r.ok, error: r.error, mult: r.mult, win: r.win }));
   });
   ws.on('close', () => { const s = sockets.get(user.id); if (s) { s.delete(ws); if (!s.size) sockets.delete(user.id); } });
