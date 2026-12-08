@@ -113,7 +113,7 @@ var S={
  cheer:function(){noise(1.2,.12,0,'bandpass',1400,900,.7);noise(1,.08,.15,'bandpass',2600,1800,1)}
 };
 /* ---- recorded sound effects: Kenney Impact Sounds (CC0) + Pixabay crowd and bell (Pixabay licence) ---- */
-var SFXF={p0:'punch_0',p1:'punch_1',p2:'punch_2',p3:'punch_3',ph0:'punch_heavy_0',ph1:'punch_heavy_1',body:'body_thud',bell:'bell'};
+var SFXF={j0:'jab_0',j1:'jab_1',j2:'jab_2',j3:'jab_3',p0:'punch_0',p1:'punch_1',p2:'punch_2',p3:'punch_3',ph0:'punch_heavy_0',ph1:'punch_heavy_1',body:'body_thud',bell:'bell'};
 var SRAW={},SBUF={},crowdSrc=null,crowdG=null;
 Object.keys(SFXF).forEach(function(k){try{fetch('assets/sfx/'+SFXF[k]+'.mp3').then(function(r){if(!r.ok)throw 0;return r.arrayBuffer()}).then(function(b){SRAW[k]=b;decSfx(k)}).catch(function(){})}catch(e){}});
 function decSfx(k){if(!AC||!SRAW[k]||SBUF[k])return;var b=SRAW[k];SRAW[k]=null;try{var p=AC.decodeAudioData(b,function(buf){SBUF[k]=buf},function(){});if(p&&p.catch)p.catch(function(){})}catch(e){}}
@@ -125,7 +125,10 @@ function crowdTick(){
  var tg=state==='run'?0.22+Math.min(0.3,Math.log(Math.max(1,m))/12):0.14;crowdG.gain.setTargetAtTime(tg,AC.currentTime,.6);
 }
 (function(){var F={};['punch','thud','bell','gasp','cheer','turbo','nitro','scream','bray','yoh'].forEach(function(k){F[k]=S[k]});
- S.punch=function(){if(playS('p'+(Math.random()*4|0),1,.9+Math.random()*.12)){osc('sine',110,42,.16,.35)}else F.punch()};
+ /* Kasongo's jabs: light and a bit weak */
+ S.punch=function(){if(!playS('j'+(Math.random()*4|0),.32,1.05+Math.random()*.15))F.punch()};
+ /* the Giant landing on Kasongo: as hard as it gets */
+ S.bigpunch=function(){if(playS('p'+(Math.random()*4|0),1,.88)){playS('ph0',1,.8,.01);osc('sine',110,38,.25,.6)}else F.punch()};
  S.thud=function(){if(playS(Math.random()<.5?'ph0':'ph1',1,.85)){playS('body',.9,.9,.04);osc('sine',90,30,.4,.5)}else F.thud()};
  S.bell=function(){if(!playS('bell',.7))F.bell()};
  /* no crowd sounds at all */
@@ -538,8 +541,8 @@ function onEnter(ph,prev){
   roundNet=any?Math.round((ret-staked)*100)/100:null;
   feedOrder.forEach(function(k){var r=feedRows[k];if(r.st==='bet'){r.st='lost';updRow(r)}});sumDirty=true;
   engine(false);musicStop(0.25);voiceStop(0.25);
-  if(maxed){S.whoosh();later(220,S.punch);later(250,S.thud);later(300,S.bigwin);later(700,S.cheer);burst(400,140,90,true);setTimeout(function(){fxs.shake=6;fxs.flash=.3},220)}
-  else{S.whoosh();later(150,S.punch);later(170,S.thud);later(230,S.gasp);later(330,S.scream);later(1150,S.thud);later(1200,S.flash);later(1500,S.stars);setTimeout(function(){fxs.shake=6;fxs.flash=.3},160);
+  if(maxed){S.whoosh();later(300,S.bigwin);burst(400,140,90,true)}
+  else{S.whoosh();later(1500,S.stars);
    if(any&&ret===0)later(1400,S.lose)}
  }
 }
@@ -621,7 +624,7 @@ function bigText(gold){
  ctx.save();ctx.translate(400,96);var k=1+0.07*p;ctx.scale(k,k);tx(s,0,0,sz,lun.t>0?'#ff5a5f':m>=10?GOLD:'#fff');ctx.restore();
 }
 /* result screen: only the multiplier reached, big, with TOWED beneath it */
-var jf={a:0,b:0},gRec=0,koLand=false,gHurtT=0;
+var jf={a:0,b:0},gRec=0,koLand=false,koHit=false,gHurtT=0;
 function easeO(u){u=clamp(u,0,1);return 1-Math.pow(1-u,3)}
 function jabPh(g){var L=3.2,u=(((g%L)+L)%L)/L;return u<.4?Math.sin(u/.4*Math.PI):0}
 /* Kasongo's rhythm: lead jab, then more and more hands as the multiplier climbs */
@@ -684,6 +687,8 @@ function drawRun(){
 /* result screen: the Giant lands the big one and Kasongo is knocked out */
 function drawThrown(){
  var t=crashT,cp=rs.crashPoint,by=BOT,HT=.16;
+ if(t<.05)koHit=false;
+ if(t>=HT&&!koHit){koHit=true;if(t<HT+.5){S.bigpunch();fxs.shake=6;fxs.flash=.3}}
  if(t<.05)koLand=false;
  drawCity(off,false);
  var cnt=t>1.35?Math.min(10,Math.floor((t-1.35)/.95)+1):0,rx=t>1.3?Math.min(1,(t-1.3)/.7):0,rfx=470-rx*270;
@@ -698,7 +703,7 @@ function drawThrown(){
   lying=u>=1;
   if(!lying){spr('k_fly',px,py-40,KS,{mid:1,rot:-u*.6+Math.sin(t*30)*.04});ki={hx:px,hy:py-120}}
   else{shadow(232,by,110);spr('k_ko',232,by+4+Math.sin(t*20)*Math.max(0,1-(t-1.2)/1.2)*2,KS,{});ki={hx:180,hy:by-110}}
-  if(u>=.55&&!koLand){koLand=true;dustBurst(190,by-4,10,1.6);ringShake=5;ringHit=1;fxs.shake=5}}
+  if(u>=.55&&!koLand){koLand=true;dustBurst(190,by-4,10,1.6);ringShake=5;ringHit=1;fxs.shake=5;S.thud()}}
  /* the Giant: huge punch, then victory dance */
  go.pass=1;drawG(GX,by,go);
  if(t>HT&&t<.55){var ss=1-(t-HT)/.39;impactStar(DX+40,by-175,70*Math.max(.1,ss)+14,t*4)}
@@ -714,7 +719,8 @@ function drawThrown(){
 }
 /* 100,000x: Kasongo knocks the Giant out */
 function drawMax(){
- var t=crashT,by=BOT;if(t<.05)koLand=false;
+ var t=crashT,by=BOT;if(t<.05){koLand=false;koHit=false}
+ if(t>=.22&&!koHit){koHit=true;if(t<.72){S.bigpunch();fxs.shake=6;fxs.flash=.3}}
  drawCity(off,true);
  var cnt=t>1.5?Math.min(10,Math.floor((t-1.5)/.95)+1):0,rfx=t>1.4?Math.min(1,(t-1.4)/.7):0,rx=420+rfx*60;
  drawRef(rx,346,.62,{step:rfx>0&&rfx<1?clk*9:0,count:cnt>0?1:0,flip:true});
