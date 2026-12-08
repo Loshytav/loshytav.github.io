@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0c">
+<title>Kasongo Fight Night - BezBets</title>
+<style>
+:root{--bg:#0a0a0c;--card:#141418;--line:#26262d;--tx:#f4f4f6;--mu:#9a9aa6;--red:#ed1c24;--gold:#ffc83d;--ok:#22c55e}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body{background:radial-gradient(900px 420px at 50% -200px,#3a0b0e,transparent),var(--bg);padding-bottom:env(safe-area-inset-bottom)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+button{font:inherit;border:0;border-radius:10px;padding:8px 12px;background:#24242b;color:var(--tx);cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+input,select{font:inherit;background:#0e0e12;border:1px solid var(--line);color:var(--tx);border-radius:9px;padding:7px 9px}
+.hide{display:none!important}
+.wrap{max-width:980px;margin:0 auto;padding:8px 10px}
+</style>
+<script>
+/* ===== Game configuration (set per environment by the developer) =====
+   mode 'demo': runs entirely in the browser with simulated players.
+   mode 'live': connects to the game server (real players, real wallet).
+   Presenter controls only appear in demo mode with ?presenter=1 in the address. */
+window.KASONGO_CONFIG = {
+  // 'online' = real players on the BezBets demo server (Supabase), 'live' = your own WebSocket server, 'demo' = offline
+  mode: /[?&]presenter=1\b/.test(location.search) ? 'demo' : ((location.search.match(/[?&]mode=(online|live|demo)\b/) || [])[1] || 'demo'),
+  supabaseUrl: 'https://yyrjmajpywfrxxtzlvnq.supabase.co',
+  supabaseKey: 'sb_publishable_fNmFrO3BK4Xr2ltXiIKlEQ_DzknKIGL',   // public key: the database only allows the kg_* game functions
+  wsUrl: (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws',
+  token: (location.search.match(/[?&]token=([^&]+)/) || [])[1] || '',
+  currency: '',
+  demoBalance: 1000,
+  presenter: /[?&]presenter=1\b/.test(location.search),
+  engine: {}
+};
+</script>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.top{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.lg{background:#fff;border-radius:9px;padding:4px 8px;display:flex;flex:none}.lg img{height:20px;display:block}
+.ttl{font:900 15px/1.05 "Arial Black",system-ui,sans-serif;letter-spacing:.3px}.ttl em{color:var(--red);font-style:normal;display:block;font-size:12px}
+.balb{margin-left:auto;text-align:right;line-height:1.1}.balb small{color:var(--mu);font-size:11px;display:block}
+.bal{font:900 19px/1 "Arial Black",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.refill{background:var(--gold);color:#2a1d00;font-weight:800;font-size:12px;padding:6px 10px;border-radius:16px;flex:none}
+.ib{width:38px;height:38px;padding:0;border-radius:50%;font-size:17px;flex:none;display:grid;place-items:center}
+@media(max-width:480px){.ttl{display:none}.lg img{height:18px}.bal{font-size:17px}.ib{width:34px;height:34px;font-size:15px}.top{gap:8px}}
+</style>
+<header class="top">
+ <span class="lg"><img src="assets/logo.png" alt="BezBets"></span>
+ <div class="ttl">KASONGO<em>FIGHT NIGHT</em></div>
+ <div class="balb"><small>Balance</small><span class="bal" id="bal">0.00</span></div>
+ <button class="refill hide" id="refill">+ Free credits</button>
+ <button class="chatb" id="chatBtn" aria-label="Open chat" aria-expanded="false" aria-controls="chat">&#x1F4AC;<span>Chat</span><b class="cbadge hide" id="chatBadge">0</b></button>
+ <button class="ib" id="snd" aria-label="Sound on" title="Sound">&#x1F50A;</button>
+ <button class="ib" id="rulesBtn" aria-label="How to play" title="How to play">?</button>
+</header>
+
+<style>
+.res{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.hl{flex:1;display:flex;gap:5px;overflow:hidden;white-space:nowrap;min-height:28px;align-items:center;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}
+.chip{flex:none;padding:3px 9px;border-radius:12px;font-weight:800;font-size:12.5px;background:#1a1a20;border:1px solid var(--line);font-variant-numeric:tabular-nums}
+.chip.lo{color:#7cc4ff}.chip.mid{color:#c49bff}.chip.hi{color:#ff7ad9}.chip.bon{border-color:var(--gold);background:#2a220a}
+.more{flex:none;padding:4px 10px;font-size:12px;font-weight:700;border-radius:12px;display:flex;gap:4px;align-items:center}
+.more i{font-style:normal;transition:transform .2s}.more.on i{transform:rotate(180deg)}
+.hall{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}
+.hall .hh{display:flex;justify-content:space-between;color:var(--mu);font-size:12px;margin-bottom:8px}
+.hall .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px}.hall .chip{text-align:center}
+</style>
+<div class="res"><div class="hl" id="hist" aria-label="Past results"></div><button class="more" id="histMore" aria-expanded="false">Last 20 <i>&#9662;</i></button></div>
+<div class="hall hide" id="histAll"><div class="hh"><b>Last 20 rounds</b><span>Tap a result to check it was fair</span></div><div class="grid" id="histGrid"></div></div>
+
+<style>
+.stage{position:relative}
+canvas{width:100%;aspect-ratio:16/9;display:block;border-radius:14px;border:1px solid var(--line);background:#000}
+.toast{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:rgba(10,10,12,.92);border:1px solid var(--line);color:#fff;padding:7px 14px;border-radius:20px;font-size:13px;max-width:92%;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}
+.toast.on{opacity:1}.toast.win{border-color:#2f8f55;color:#9dffc4}.toast.lose{border-color:#8f2f35;color:#ffb0a8}
+</style>
+<div class="stage"><canvas id="c" width="800" height="450" aria-label="Kasongo Fight Night game screen"></canvas><div class="toast" id="msg" role="status"></div></div>
+
+<style>
+.bets{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.bp{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:7px;min-width:0}
+.bpt{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px;color:var(--mu);border-top:1px solid var(--line);padding-top:7px}
+.bpt .acw{display:flex;align-items:center;gap:5px}
+.sw{display:flex;align-items:center;gap:5px;cursor:pointer;user-select:none}
+.sw input{position:absolute;opacity:0;width:0;height:0}
+.sw span{width:28px;height:16px;border-radius:9px;background:#3a3a44;position:relative;flex:none;transition:background .2s}
+.sw span::after{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:transform .2s}
+.sw input:checked+span{background:var(--ok)}.sw input:checked+span::after{transform:translateX(12px)}
+.sw input:focus-visible+span{outline:2px solid #fff}
+.ac{width:56px;padding:3px 4px;font-size:13px;text-align:center}
+@media(max-width:480px){.bp{padding:7px;gap:6px}.bpt{font-size:11px;flex-direction:column;align-items:flex-start;gap:5px}.sb{font-size:15px;min-height:52px}.amt input{font-size:16px}.amt button{padding:4px 9px}}
+.amt{display:flex;align-items:center;background:#0e0e12;border:1px solid var(--line);border-radius:10px}
+.amt input{border:0;background:transparent;flex:1;min-width:0;width:40px;text-align:center;font-weight:800;font-size:17px;padding:6px 0}
+.amt button{background:transparent;font-size:19px;font-weight:900;padding:4px 12px}
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.chips button{padding:5px 0;font-size:12.5px;background:#1f1f26}
+.bpb{display:flex;gap:6px}
+.sb{flex:1;font:900 16px/1.15 "Arial Black",system-ui,sans-serif;padding:12px 6px;background:var(--ok);color:#04230f;border-radius:12px;min-height:56px}
+.sb small{display:block;font:800 13px/1.2 system-ui;opacity:.85}
+.sb.cancel{background:var(--red);color:#fff}.sb.cash{background:var(--gold);color:#2a1d00;box-shadow:0 0 18px rgba(255,200,61,.35)}
+.sb.won{background:#1d4d33;color:#9dffc4}.sb.lost{background:#3a1a1c;color:#ffb0a8}.sb.wait{background:#24242b;color:var(--mu)}
+.sb,.hb,.chips button,.amt button,.more,.pltog,.ib{transition:transform .12s ease,background-color .25s ease,box-shadow .25s ease,opacity .2s}
+.sb:active,.hb:active,.chips button:active,.amt button:active,.ib:active{transform:scale(.95)}
+.sb.pop{animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{0%{transform:scale(.9)}100%{transform:scale(1)}}
+.sb.cash{animation:pop .35s cubic-bezier(.3,1.6,.5,1),glow 1.2s ease-in-out .35s infinite alternate}
+@keyframes glow{from{box-shadow:0 0 10px rgba(255,200,61,.3)}to{box-shadow:0 0 26px rgba(255,200,61,.65)}}
+.hb{background:#3a3a44;font:900 13px/1.1 system-ui;padding:0 10px;border-radius:12px}
+@media(max-width:340px){.bets{grid-template-columns:1fr}}
+</style>
+<div class="bets" id="slots"></div>
+
+<style>
+.hall:not(.hide),.feed:not(.hide){animation:drop .28s ease-out}
+@keyframes drop{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+.pltog{width:100%;margin-top:8px;display:flex;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-weight:700}
+.pltog b{background:#26262e;border-radius:10px;padding:1px 8px;margin-left:6px;font-size:12px}
+.pltog i{font-style:normal;transition:transform .2s}.pltog.on i{transform:rotate(180deg)}
+.feed{background:linear-gradient(180deg,#17171c,#111115);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;overflow:hidden;margin-top:6px;height:min(420px,60vh)}
+.ftabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:6px;background:#0d0d10;border-bottom:1px solid var(--line)}
+.ftabs button{padding:7px 4px;font-size:12.5px;font-weight:700;background:transparent;color:var(--mu);border-radius:8px}
+.ftabs button.on{background:#26262e;color:#fff;box-shadow:inset 0 -2px 0 var(--red)}
+.fsum{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px 10px 6px}
+.fsum div{display:flex;flex-direction:column}.fsum small{font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--mu)}
+.fsum b{font-size:15px;font-variant-numeric:tabular-nums}
+.fbar{height:3px;margin:0 10px 6px;background:#26262e;border-radius:3px;overflow:hidden}.fbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#16a34a,#4ade80);transition:width .3s}
+.fhead,.fr{display:grid;grid-template-columns:minmax(0,1fr) 58px 64px 66px;gap:6px;align-items:center}
+.fhead{padding:4px 12px;color:var(--mu);font-size:10.5px;text-transform:uppercase;letter-spacing:.6px}
+.fhead span:not(:first-child),.fr span:not(:first-child){text-align:right}
+.fl{flex:1;overflow:auto;min-height:0;padding:2px 6px 8px;display:flex;flex-direction:column;gap:3px}
+.fr{padding:5px 6px;border-radius:9px;background:#1a1a20;border:1px solid transparent;font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap;animation:rowin .25s ease-out}
+.fr .pl{display:flex;align-items:center;gap:7px;min-width:0}.fr em{font-style:normal;overflow:hidden;text-overflow:ellipsis}
+.av{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:800 11px/1 system-ui;color:#fff;font-style:normal}.av.rd{background:#3a3a44}
+.fr .am{color:#d4d4dc}.fr .wn{font-weight:800}
+.fr.won{background:linear-gradient(90deg,rgba(34,197,94,.20),rgba(34,197,94,.06));border-color:rgba(74,222,128,.35)}.fr.won .wn{color:#4ade80}
+.fr.lost{opacity:.42}.fr.you{border-color:rgba(237,28,36,.7)}.fr.you em{color:#fff;font-weight:800}
+.fr.flash{animation:flash .7s ease-out}
+@keyframes flash{0%{background:rgba(74,222,128,.55)}100%{}}
+@keyframes rowin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.pill{display:inline-block;padding:2px 7px;border-radius:10px;font-size:11.5px;font-weight:800}
+.p1{background:#1e3a8a;color:#bfdbfe}.p2{background:#4c1d95;color:#ddd6fe}.p3{background:#831843;color:#fbcfe8}.p4{background:#713f12;color:#fde68a}
+.empty{color:var(--mu);font-size:12.5px;text-align:center;padding:20px 6px}
+</style>
+<button class="pltog" id="plToggle" aria-expanded="false" aria-controls="players"><span>All bets<b id="plCount">0</b><small id="plOnline" style="color:var(--mu);font-weight:600;margin-left:8px"></small></span><i>&#9662;</i></button>
+<aside class="feed hide" id="players" aria-label="All bets">
+ <div class="ftabs"><button class="on" data-f="feedAll">All bets</button><button data-f="feedMine">My bets</button><button data-f="feedTop">Top wins</button></div>
+ <div class="fsum"><div><small>Bets</small><b id="fBets">0</b></div><div><small>Total bet</small><b id="fTot">0.00</b></div><div><small>Paid out</small><b id="fWon">0.00</b></div></div>
+ <div class="fbar"><i id="fProg"></i></div>
+ <div class="fhead"><span>Player</span><span>Bet</span><span>Cash-out</span><span>Win</span></div>
+ <div class="fl" id="feedAll"></div><div class="fl hide" id="feedMine"></div><div class="fl hide" id="feedTop"></div>
+</aside>
+
+<style>
+.pres{margin-top:10px;background:rgba(20,20,24,.97);border:1px solid #5a171b;border-radius:14px;padding:8px 10px;font-size:13px;max-width:980px;margin:0 auto}
+.pres summary{cursor:pointer;font-weight:800;color:var(--gold)}
+.pres .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}
+.pres button{padding:6px 10px;font-weight:800}.gold{background:var(--gold);color:#2a1d00}.red{background:var(--red);color:#fff}
+.pres small{color:var(--mu)}
+</style>
+<details class="pres hide" id="presenter">
+ <summary>Presenter controls (demo only)</summary>
+ <div class="row"><b>Show me</b>
+  <button class="gold qs" data-x="10">10x</button><button class="gold qs" data-x="25">25x</button><button class="gold qs" data-x="100">100x</button><button class="gold qs" data-x="1000">1,000x</button><button class="gold qs" data-x="10000">10,000x</button><button class="gold qs" data-x="100000">100,000x</button>
+ </div>
+ <div class="row">
+  <select id="dCP" aria-label="Next round ends at"><option value="">Next: random</option><option value="1.5">1.50x</option><option value="5">5.00x</option><option value="15">15.00x</option><option value="40">40.00x</option><option value="250">250x</option><option value="1000">1,000x</option><option value="100000">100,000x</option></select>
+  <select id="dBN" aria-label="Golden round"><option value="r">Golden: random</option><option value="1">No golden</option><option value="2">Golden x2</option><option value="3">Golden x3</option></select>
+  <select id="dSpd" aria-label="Speed"><option value="1">Speed: normal</option><option value="2.5">Fast 2.5x</option><option value="6">Very fast 6x</option><option value="12">Ultra 12x</option></select>
+  <button id="skip">Skip countdown</button><button id="reset">Reset balance</button><button class="gold" id="tour">Start demo tour</button><small id="tourst"></small>
+ </div>
+</details>
+
+<style>
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:grid;place-items:center;z-index:50;padding:16px}
+.mbox{background:#15151a;border:1px solid var(--line);border-radius:16px;max-width:560px;width:100%;padding:16px;max-height:90vh;overflow:auto}
+.mh{display:flex;justify-content:space-between;align-items:center;gap:10px}.mh button{font-size:20px;padding:2px 10px}
+.mres{font:900 34px/1.1 "Arial Black",system-ui;margin:8px 0;color:#ff3b42}.mres span+span{font-size:16px;color:var(--gold);margin-left:10px}
+.mbox dl{margin:0 0 12px}.mbox dt{color:var(--mu);font-size:12px;margin-top:8px}.mbox dd{margin:2px 0 0;font:12px ui-monospace,Menlo,monospace;word-break:break-all}
+.mbox p,.mbox li{font-size:14px;color:#d4d4dc}.mbox ul{padding-left:18px}
+#fOut{margin-top:10px;font-size:13px}#fOut.good{color:#4ade80}#fOut.bad{color:#ff7b7b}
+</style>
+<style>
+.chatb{position:relative;display:flex;align-items:center;gap:6px;height:40px;padding:0 12px;border-radius:20px;background:#1d1d24;border:1px solid var(--line);font-weight:800;font-size:14px}
+.chatb.on{background:var(--red);border-color:var(--red)}
+.cbadge{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:var(--gold);color:#2a1d00;font-size:11px;line-height:19px;text-align:center}
+.chat{position:fixed;z-index:40;left:0;right:0;bottom:0;height:58vh;display:flex;flex-direction:column;background:linear-gradient(180deg,#18181e,#101014);border:1px solid var(--line);border-bottom:0;border-radius:18px 18px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.6);animation:chatUp .28s cubic-bezier(.2,.9,.3,1.1)}
+@keyframes chatUp{from{transform:translateY(100%)}to{transform:none}}
+.chh{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line)}
+.chh b{font-size:15px}.chh small{color:var(--mu);margin-left:8px;font-weight:600}
+.chh button{font-size:20px;line-height:1;padding:4px 10px;border-radius:10px;background:#24242c}
+.chl{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px;overscroll-behavior:contain}
+.cm{display:flex;gap:8px;align-items:flex-start;animation:cmIn .25s ease-out}
+@keyframes cmIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.cm .av{flex:0 0 28px;height:28px;border-radius:50%;display:grid;place-items:center;font:800 12px system-ui;color:#fff;font-style:normal}
+.cm .bd{background:#202028;border:1px solid #2c2c36;border-radius:4px 14px 14px 14px;padding:6px 10px;max-width:84%;min-width:0}
+.cm .nm{font-size:11px;font-weight:800;color:#b9b9c6;display:flex;gap:8px}.cm .nm time{color:#6f6f7c;font-weight:600}
+.cm .tx{font-size:14px;color:#f1f1f5;word-wrap:break-word;overflow-wrap:anywhere;white-space:pre-wrap}
+.cm.me{flex-direction:row-reverse}.cm.me .bd{background:#3a1216;border-color:#6d1f25;border-radius:14px 4px 14px 14px}.cm.me .nm{justify-content:flex-end;color:#ffb3b8}
+.cm.sys{justify-content:center}.cm.sys .bd{background:rgba(255,196,0,.1);border-color:rgba(255,196,0,.35);border-radius:12px;text-align:center;max-width:94%}.cm.sys .tx{font-size:12px;color:#ffd75e;font-weight:700}
+.chq{display:flex;gap:6px;padding:6px 12px 0;overflow-x:auto}.chq button{flex:0 0 auto;padding:5px 9px;border-radius:14px;background:#22222a;border:1px solid var(--line);font-size:13px}
+.chf{display:flex;gap:8px;padding:8px 12px 6px}
+.chf input{flex:1;min-width:0;background:#0d0d10;border:1px solid var(--line);border-radius:22px;padding:11px 14px;color:#fff;font-size:16px}
+.chf input:focus{outline:none;border-color:var(--red)}
+.chf button{flex:0 0 auto;width:46px;height:46px;border-radius:50%;background:var(--red);color:#fff;font-size:18px;font-weight:900}
+.chn{font-size:11px;color:#6f6f7c;text-align:center;padding:0 12px 8px;min-height:15px}.chn.err{color:#ff8a8a}
+@media(max-width:480px){.chatb span{display:none}.chatb{width:34px;height:34px;padding:0;justify-content:center}}
+@media (min-width:1100px){
+ .chat{left:auto;top:0;bottom:0;right:0;width:340px;height:auto;border-radius:0;border:0;border-left:1px solid var(--line);box-shadow:-12px 0 40px rgba(0,0,0,.5);animation:chatIn .28s cubic-bezier(.2,.9,.3,1)}
+ @keyframes chatIn{from{transform:translateX(100%)}to{transform:none}}
+ body.chaton{padding-right:340px}
+}
+</style>
+<aside class="chat hide" id="chat" aria-label="Player chat">
+ <div class="chh"><span><b>Chat</b><small id="chatOnline"></small></span><button id="chatClose" aria-label="Close chat">&times;</button></div>
+ <div class="chl" id="chatList" aria-live="polite"></div>
+ <div class="chq" id="chatQuick"><button>&#x1F525;</button><button>&#x1F602;</button><button>&#x1F4B0;</button><button>&#x1F690;</button><button>&#x1F69A;</button><button>&#x1F64F;</button><button>Go Kasongo!</button><button>Cash out!</button></div>
+ <form class="chf" id="chatForm" autocomplete="off"><input id="chatIn" maxlength="160" placeholder="Say something nice&hellip;" aria-label="Chat message"><button id="chatSend" aria-label="Send">&#x27A4;</button></form>
+ <div class="chn" id="chatNote">Be respectful. No links or phone numbers.</div>
+</aside>
+<style>
+/* Desktop: all bets in a column on the left, game on the right */
+@media (min-width:1100px){
+ .wrap{max-width:1340px;display:grid;grid-template-columns:330px minmax(0,1fr);column-gap:14px;align-items:start}
+ .wrap>.top,.wrap>.pres{grid-column:1/-1}
+ .wrap>.res,.wrap>.hall,.wrap>.stage,.wrap>.bets{grid-column:2}
+ .wrap>.top{grid-row:1}.wrap>.res{grid-row:2}.wrap>.hall{grid-row:3}.wrap>.stage{grid-row:4}.wrap>.bets{grid-row:5}.wrap>.pres{grid-row:6;margin-top:10px}
+ .wrap>.pltog{display:none}
+ .wrap>#players.feed{display:flex!important;grid-column:1;grid-row:2/6;align-self:stretch;height:auto;margin-top:0;contain:size}
+}
+</style>
+<div class="modal hide" id="fair" role="dialog" aria-modal="true" aria-label="Round fairness">
+ <div class="mbox">
+  <div class="mh"><b>Provably fair &middot; round #<span id="fRid"></span></b><button id="fClose" aria-label="Close">&times;</button></div>
+  <div class="mres"><span id="fCp"></span><span id="fBon"></span></div>
+  <dl><dt>Server seed hash (published before betting closed)</dt><dd id="fHash"></dd>
+   <dt>Server seed (revealed after the round)</dt><dd id="fSeed"></dd>
+   <dt>Client seed : round</dt><dd id="fCs"></dd></dl>
+  <button class="gold" id="fVerify" style="font-weight:800">Verify in my browser</button>
+  <div id="fOut"></div>
+ </div>
+</div>
+<div class="modal hide" id="nameBox" role="dialog" aria-modal="true" aria-label="Choose a player name">
+ <div class="mbox" style="max-width:380px;text-align:center">
+  <img src="assets/logo.png" alt="BezBets" style="height:34px;background:#fff;border-radius:10px;padding:6px 10px">
+  <h2 style="margin:14px 0 4px;font:900 22px/1.1 'Arial Black',system-ui">KASONGO <span style="color:var(--red)">FIGHT NIGHT</span></h2>
+  <p style="margin:0 0 14px">Play with real people using free demo credits. No real money.</p>
+  <input id="nameIn" maxlength="16" placeholder="Your player name" autocomplete="nickname" style="width:100%;font-size:17px;text-align:center;padding:12px">
+  <button id="nameGo" style="width:100%;margin-top:10px;padding:13px;font:900 17px 'Arial Black',system-ui;background:var(--ok);color:#04230f;border-radius:12px">PLAY</button>
+  <small style="display:block;margin-top:10px;color:var(--mu)">18+ only. Your name is shown partly hidden to other players.</small>
+ </div>
+</div>
+<div class="modal hide" id="rules" role="dialog" aria-modal="true" aria-label="How to play">
+ <div class="mbox">
+  <div class="mh"><b>How to play</b><button id="rClose" aria-label="Close">&times;</button></div>
+  <ul>
+   <li>Place a bet on the left, the right or both panels while the countdown runs.</li>
+   <li>Kasongo steps into the BezBets ring against the Giant. The multiplier climbs for every second he stays on his feet.</li>
+   <li>Press <b>Cash out</b> before the Giant lands the knockout punch to win your bet times the multiplier. <b>&frac12;</b> banks half and lets the rest ride.</li>
+   <li><b>Auto cash-out</b> cashes out for you at the multiplier you set. <b>Auto bet</b> repeats that panel's bet every round.</li>
+   <li><b>Golden rounds</b> multiply every cash-out by 2 or 3.</li>
+   <li>Maximum win 100,000&times;. If Kasongo lasts that long he knocks the Giant out and every running bet is paid at 100,000&times;.</li>
+   <li>Every result is provably fair. Tap any past result to check it.</li>
+   <li>Taunts, close calls and wobbles are for fun only and never hint at the result.</li>
+  </ul>
+  <p>18+ only. Play responsibly.</p>
+ </div>
+</div>
+
+</div>
+<script src="engine-core.js?v=1796651941"></script>
+<script src="backend.js?v=1796651941"></script>
+<script src="game.js?v=1796651941"></script>
+</body>
+</html>
