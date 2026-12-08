@@ -26,7 +26,7 @@ var state='bet';
 var AC=null,master=null,musGain=null,vGain=null,nbuf=null,sndOn=true,vol=0.6,musVol=0.5,vVol=0.8,eng=null;
 var CHASE_BPM=146.38,CHASE_BEAT0=0.115,CHASE_LOOP=59.0245,RAW={},MUS={},cur=null,lastMisch=-1,vcur=null;
 var MISCH_STARTS=[];for(var n0=0;n0<10;n0++)MISCH_STARTS.push(+(0.61+n0*13.714).toFixed(3));
-['chase','mischief','voice'].forEach(function(n){try{fetch('assets/'+n+'.mp3').then(function(r){if(!r.ok)throw 0;return r.arrayBuffer()}).then(function(b){RAW[n]=b;decodeMusic(n)}).catch(function(){})}catch(e){}});
+[].forEach(function(n){try{fetch('assets/'+n+'.mp3').then(function(r){if(!r.ok)throw 0;return r.arrayBuffer()}).then(function(b){RAW[n]=b;decodeMusic(n)}).catch(function(){})}catch(e){}});
 function decodeMusic(n){if(!AC||!RAW[n]||MUS[n])return;var b=RAW[n];RAW[n]=null;try{var p=AC.decodeAudioData(b,function(buf){MUS[n]=buf},function(){});if(p&&p.catch)p.catch(function(){})}catch(e){}}
 function initAudio(){
  try{
