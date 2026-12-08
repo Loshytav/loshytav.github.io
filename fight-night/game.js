@@ -113,7 +113,7 @@ var S={
  cheer:function(){noise(1.2,.12,0,'bandpass',1400,900,.7);noise(1,.08,.15,'bandpass',2600,1800,1)}
 };
 /* ---- recorded sound effects: Kenney Impact Sounds (CC0) + Pixabay crowd and bell (Pixabay licence) ---- */
-var SFXF={p0:'punch_0',p1:'punch_1',p2:'punch_2',p3:'punch_3',ph0:'punch_heavy_0',ph1:'punch_heavy_1',body:'body_thud',bell:'bell',crowd:'crowd_loop',shock:'crowd_shock',cheerR:'crowd_cheer'};
+var SFXF={p0:'punch_0',p1:'punch_1',p2:'punch_2',p3:'punch_3',ph0:'punch_heavy_0',ph1:'punch_heavy_1',body:'body_thud',bell:'bell'};
 var SRAW={},SBUF={},crowdSrc=null,crowdG=null;
 Object.keys(SFXF).forEach(function(k){try{fetch('assets/sfx/'+SFXF[k]+'.mp3').then(function(r){if(!r.ok)throw 0;return r.arrayBuffer()}).then(function(b){SRAW[k]=b;decSfx(k)}).catch(function(){})}catch(e){}});
 function decSfx(k){if(!AC||!SRAW[k]||SBUF[k])return;var b=SRAW[k];SRAW[k]=null;try{var p=AC.decodeAudioData(b,function(buf){SBUF[k]=buf},function(){});if(p&&p.catch)p.catch(function(){})}catch(e){}}
@@ -125,14 +125,11 @@ function crowdTick(){
  var tg=state==='run'?0.22+Math.min(0.3,Math.log(Math.max(1,m))/12):0.14;crowdG.gain.setTargetAtTime(tg,AC.currentTime,.6);
 }
 (function(){var F={};['punch','thud','bell','gasp','cheer','turbo','nitro','scream','bray','yoh'].forEach(function(k){F[k]=S[k]});
- S.punch=function(){if(!playS('p'+(Math.random()*4|0),.5,.93+Math.random()*.14))F.punch()};
- S.thud=function(){if(!playS(Math.random()<.5?'ph0':'ph1',.9)||!playS('body',.6,1,.05))F.thud()};
+ S.punch=function(){if(playS('p'+(Math.random()*4|0),1,.9+Math.random()*.12)){osc('sine',110,42,.16,.35)}else F.punch()};
+ S.thud=function(){if(playS(Math.random()<.5?'ph0':'ph1',1,.85)){playS('body',.9,.9,.04);osc('sine',90,30,.4,.5)}else F.thud()};
  S.bell=function(){if(!playS('bell',.7))F.bell()};
- S.gasp=function(){if(!playS('shock',.85))F.gasp()};
- S.cheer=function(){if(!playS('cheerR',.75))F.cheer()};
- S.turbo=function(){if(!playS('cheerR',.35))F.turbo()};
- S.nitro=function(){if(!playS('cheerR',.5))F.nitro()};
- S.scream=function(){if(!SBUF.shock)F.scream()};
+ /* no crowd sounds at all */
+ S.gasp=function(){};S.cheer=function(){};S.turbo=function(){};S.nitro=function(){};S.scream=function(){};S.shout=function(){};
  S.bray=function(){};S.yoh=function(){};
 })();
 document.addEventListener('pointerdown',initAudio);document.addEventListener('keydown',initAudio);
