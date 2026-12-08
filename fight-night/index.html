@@ -24,9 +24,9 @@ input,select{font:inherit;background:#0e0e12;border:1px solid var(--line);color:
    Presenter controls only appear in demo mode with ?presenter=1 in the address. */
 window.KASONGO_CONFIG = {
   // 'online' = real players on the BezBets demo server (Supabase), 'live' = your own WebSocket server, 'demo' = offline
-  mode: /[?&]presenter=1\b/.test(location.search) ? 'demo' : ((location.search.match(/[?&]mode=(online|live|demo)\b/) || [])[1] || 'demo'),
+  mode: /[?&]presenter=1\b/.test(location.search) ? 'demo' : ((location.search.match(/[?&]mode=(online|live|demo)\b/) || [])[1] || 'online'),
   supabaseUrl: 'https://yyrjmajpywfrxxtzlvnq.supabase.co',
-  supabaseKey: 'sb_publishable_fNmFrO3BK4Xr2ltXiIKlEQ_DzknKIGL',   // public key: the database only allows the kg_* game functions
+  supabaseKey: 'sb_publishable_fNmFrO3BK4Xr2ltXiIKlEQ_DzknKIGL',   // public key: the database only allows the kg_* and kf_* game functions
   wsUrl: (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws',
   token: (location.search.match(/[?&]token=([^&]+)/) || [])[1] || '',
   currency: '',
