@@ -1,0 +1,7 @@
+Sound effects
+- punch_*.mp3, punch_heavy_*.mp3, body_thud.mp3: Kenney "Impact Sounds" (kenney.nl), CC0 1.0 (see KENNEY-LICENSE-CC0.txt)
+- bell.mp3: "Boxing Bell" by Universfield, Pixabay (Pixabay Content License)
+- crowd_loop.mp3: "Crowd Noise" by SoundReality, Pixabay (Pixabay Content License)
+- crowd_shock.mp3: "Crowd Shocked Reaction" by Universfield, Pixabay (Pixabay Content License)
+- crowd_cheer.mp3: "Crowd Cheer and Applause" by DRAGON-STUDIO, Pixabay (Pixabay Content License)
+All trimmed and converted to mono MP3.
