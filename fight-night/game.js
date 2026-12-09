@@ -276,7 +276,7 @@ S.reel=function(){osc('square',1400,1100,.03,.05)};
 S.land=function(){osc('square',220,110,.18,.18);noise(.15,.2,0,'lowpass',900,200)};
 
 /* ================= ART ================= */
-var ASSET_V='1796805770';
+var ASSET_V='1796805815';
 var FILES={logo:'logo.png',head:'k_head.png',back:'k_back.png',arena_bg:'arena_bg.jpg',ring:'ring.webp',fg_crowd:'fg_crowd.webp',g_guard:'g_guard.webp',g_load:'g_load.webp',g_swing:'g_swing.webp',g_punch:'g_punch.webp',g_block:'g_block.webp',g_dazed:'g_dazed.webp',g_win:'g_win.webp',g_ko:'g_ko.webp',k_guard:'k_guard.webp',k_jab:'k_jab.webp',k_duck:'k_duck.webp',k_hit:'k_hit.webp',k_fly:'k_fly.webp',k_ko:'k_ko.webp',k_upper:'k_upper.webp',k_win:'k_win.webp',r_stand:'r_stand.webp',r_count:'r_count.webp',r_stop:'r_stop.webp',plate_wide:'plate_wide.jpg',plate_top:'plate_top.jpg',plate_corner:'plate_corner.jpg',rg_walk:'rg_walk.webp',rg_card:'rg_card.webp',rg_wave:'rg_wave.webp'};
 var IM={},loaded=0,total=Object.keys(FILES).length,ready=false;
 Object.keys(FILES).forEach(function(k){var i=new Image();i.onload=i.onerror=function(){loaded++;if(loaded>=total)ready=true};i.src='assets/'+FILES[k]+'?v='+ASSET_V;IM[k]=i});
@@ -829,7 +829,7 @@ function drawBet(){
  for(;i<DIR.list.length-1;i++){if(el<acc+DIR.list[i].d)break;acc+=DIR.list[i].d}
  var sh=DIR.list[i],st=el-acc;if(i!==DIR.cur){if(DIR.cur!==-1)cutFlash();DIR.cur=i;CAM.snap=1}
  if(sh.k==='wide'||sh.k==='top'||sh.k==='corner'){shotPlate(sh.k,clamp(st/sh.d,0,1),MOVES[sh.k](sh.v));
-  var q=clamp(st/.4,0,1);ctx.save();ctx.globalAlpha=q;var ty=sh.k==='wide'?392:sh.k==='top'?412:120;tx('KASONGO FIGHT NIGHT',400,ty,30,'#fff');tx(sh.k==='top'?'LIVE FROM THE BEZBETS ARENA':sh.k==='corner'?'THE BELL IS ABOUT TO RING':'TONIGHT: KASONGO vs THE GIANT',400,ty+24,14,'#ffc83d','center',3);ctx.restore()}
+  var q=clamp(st/.4,0,1);ctx.save();ctx.globalAlpha=q;var ty=sh.k==='wide'?250:sh.k==='top'?412:120,tX=sh.k==='wide'?36:400,al=sh.k==='wide'?'left':'center';tx('KASONGO FIGHT NIGHT',tX,ty,sh.k==='wide'?26:30,'#fff',al);tx(sh.k==='top'?'LIVE FROM THE BEZBETS ARENA':sh.k==='corner'?'THE BELL IS ABOUT TO RING':'TONIGHT: KASONGO vs THE GIANT',tX,ty+22,13,'#ffc83d',al,3);ctx.restore()}
  else if(sh.k==='girl'){
   var gx=st<1.5?-70+Math.min(1,st/1.5)*470:400;camAim(gx-400+20,-34,1.28);if(CAM.snap){CAM.x=CAM.tx;CAM.y=CAM.ty;CAM.z=CAM.tz;CAM.snap=0}
   sceneBegin(false);drawG(GX+70,BOT,{bob:Math.sin(clk*2.2)*2,tx:Math.sin(clk*1.4)*3});var ki=drawK(DX-70,BOT,{bob:-Math.abs(Math.sin(clk*3.2))*3});kInfo=ki;
