@@ -101,8 +101,23 @@ The hash `SHA-256(serverSeed)` shows under the round number before betting close
 - **Round cards:** each round (`DIST`) opens with a letterbox, a light streak and a title band (`drawCine`, subtitles in `RSUB`) plus the bell.
 - **Knockout:** strike 0.16 s → 0.14 s hit-stop with the camera snapped in on the impact → slow motion (40%) → Kasongo flies, lands, the referee counts. The heavy punch sound plays on the impact frame, not on a timer, so it stays in sync online.
 - **100,000x:** on the ropes, a last jab-cross-hook, then the uppercut with hit-stop and slow motion; the Giant is launched, crashes to the canvas and bounces; the referee counts him out.
+- **Camera director:** every betting window plays a different running order of shots, seeded by the round number so all players see the same cut: one of three arena angles (`plate_wide`, `plate_top` overhead with a slow turn, `plate_corner` low angle), then the ring card girl walking in with the next round number (`drawGirl`, broadcast lower third `lowerThird`), then fighter close-ups or a second arena angle. During the fight `fightShot()` cuts every 2.6 to 5 s between wide, two-shot, Kasongo close-up, Giant close-up and a low shot. It never cuts to a close-up while the Giant is winding up, during a round card or during hit-stop.
 - **Accessibility:** if the device asks for reduced motion, screen shake, flashes and the camera punch-in are switched off. Flashes are short and dim for everyone.
 - **Text:** Kasongo's lines, the Giant's lines, round names and milestone call-outs are arrays near the top of the client state section of `game.js`.
+
+## 8a. Branding (no code changes needed)
+
+All BezBets branding comes from `brand.js` and the files in `assets/brand/`:
+
+| Entry | Used on | Format |
+|---|---|---|
+| `mark` | ring canvas centre (all angles), jumbotron, lower third | transparent PNG, light (white + red) |
+| `markDark` | white corner pads, the ring card | transparent PNG, dark (black + red) |
+| `wordmark` | ring apron, mat edges, canvas | transparent PNG for dark surfaces |
+| `billboards` | LED screens round the arena and the jumbotron, in order | 800 x 480 JPG/PNG |
+| `site` | mat, ticker, round card | text |
+
+Replace a file with one of the same name (or edit the list) and reload. Logos are printed onto the arena plates in perspective at load time (`buildPlate`), so new logos land on the mat, apron, corner pad and screens automatically. Billboard rule: name games only (Aviator, Skypilot), never game providers.
 
 ## 9. Credits and licences
 

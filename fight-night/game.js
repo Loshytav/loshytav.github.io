@@ -217,12 +217,13 @@ function buildApron(){
  return c;
 }
 function ensureAds(){if(ADS||!ok('logo'))return;ADS=PROMOS.map(buildAd);APR=buildApron()}
-function adSlide(i,u){var n=ADS.length,a=ADS[((i%n)+n)%n],b=ADS[(((i-1)%n)+n)%n],f=Math.min(1,u*3);ctx.drawImage(b,0,0,100,60);ctx.globalAlpha=f;ctx.drawImage(a,0,0,100,60);ctx.globalAlpha=1}
+function adSlide(i,u){var L=BB.filter(bok).concat(ADS),n=L.length,a=L[((i%n)+n)%n],b=L[(((i-1)%n)+n)%n],f=Math.min(1,u*3);ctx.drawImage(b,0,0,100,60);ctx.globalAlpha=f;ctx.drawImage(a,0,0,100,60);ctx.globalAlpha=1}
 function scan(){ctx.fillStyle='rgba(0,0,0,.06)';for(var y=0;y<60;y+=1.5)ctx.fillRect(0,y,100,.4);var g=ctx.createLinearGradient(0,0,100,60);g.addColorStop(0,'rgba(255,255,255,.10)');g.addColorStop(.5,'rgba(255,255,255,0)');ctx.fillStyle=g;ctx.fillRect(0,0,100,60)}
 function screenL(){ensureAds();if(!ADS){ctx.fillStyle='#111';ctx.fillRect(0,0,100,60);return}var T=clk/6,n=Math.floor(T);adSlide(n,T-n);scan()}
 function screenR(){ensureAds();if(state==='run'&&m>=1.5){var g=ctx.createLinearGradient(0,0,0,60);g.addColorStop(0,'#1b2f66');g.addColorStop(1,'#0c1738');ctx.fillStyle=g;ctx.fillRect(0,0,100,60);
   ctx.textAlign='center';ctx.fillStyle='#ffc83d';ctx.font='900 16px '+FONT;ctx.fillText(fx(m)+'x',50,32);ctx.fillStyle='#fff';ctx.font='900 8px '+FONT;ctx.fillText('KASONGO IS STILL UP!',50,48)}
  else if(ADS){var T=clk/6+2.5,n=Math.floor(T);adSlide(n+2,T-n)}else{ctx.fillStyle='#111';ctx.fillRect(0,0,100,60)}scan()}
+function matLogo(){if(!bok(BIM.mark))return;var cx=430,cy=RING_Y+RING_H*.655,w=150,h=30;ctx.save();ctx.globalAlpha=.55;ctx.drawImage(BIM.mark,cx-w/2,cy-h/2,w,h);ctx.restore()}
 function apron(){
  ensureAds();var x0=RING.x+RING.w*.05,x1=RING.x+RING.w*.955,y0=RING_Y+RING_H*.70,h=24;
  ctx.save();ctx.beginPath();ctx.rect(x0,y0,x1-x0,h);ctx.clip();ctx.fillStyle='#08080c';ctx.fillRect(x0,y0,x1-x0,h);
@@ -257,7 +258,7 @@ function sceneBegin(gold){
  ctx.save();camApply(1);
  var sh=ringShake>0&&!RM?Math.sin(clk*18)*ringShake*.15:0;
  if(ok('ring'))ctx.drawImage(IM.ring,RING.x+sh,RING_Y,RING.w,RING_H);
- apron();
+ apron();matLogo();
  /* pool of light on the canvas */
  var pl=ctx.createRadialGradient(430,BOT-6,10,430,BOT-6,300);pl.addColorStop(0,gold?'rgba(255,200,110,.22)':'rgba(190,210,255,.16)');pl.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=pl;ctx.fillRect(RING.x,BOT-80,RING.w,120);
  if(ringShake>0)ringShake=Math.max(0,ringShake-ndt*14);if(ringHit>0)ringHit=Math.max(0,ringHit-ndt*3);
@@ -275,8 +276,8 @@ S.reel=function(){osc('square',1400,1100,.03,.05)};
 S.land=function(){osc('square',220,110,.18,.18);noise(.15,.2,0,'lowpass',900,200)};
 
 /* ================= ART ================= */
-var ASSET_V='1796796089';
-var FILES={logo:'logo.png',head:'k_head.png',back:'k_back.png',arena_bg:'arena_bg.jpg',ring:'ring.webp',fg_crowd:'fg_crowd.webp',g_guard:'g_guard.webp',g_load:'g_load.webp',g_swing:'g_swing.webp',g_punch:'g_punch.webp',g_block:'g_block.webp',g_dazed:'g_dazed.webp',g_win:'g_win.webp',g_ko:'g_ko.webp',k_guard:'k_guard.webp',k_jab:'k_jab.webp',k_duck:'k_duck.webp',k_hit:'k_hit.webp',k_fly:'k_fly.webp',k_ko:'k_ko.webp',k_upper:'k_upper.webp',k_win:'k_win.webp',r_stand:'r_stand.webp',r_count:'r_count.webp',r_stop:'r_stop.webp'};
+var ASSET_V='1796805770';
+var FILES={logo:'logo.png',head:'k_head.png',back:'k_back.png',arena_bg:'arena_bg.jpg',ring:'ring.webp',fg_crowd:'fg_crowd.webp',g_guard:'g_guard.webp',g_load:'g_load.webp',g_swing:'g_swing.webp',g_punch:'g_punch.webp',g_block:'g_block.webp',g_dazed:'g_dazed.webp',g_win:'g_win.webp',g_ko:'g_ko.webp',k_guard:'k_guard.webp',k_jab:'k_jab.webp',k_duck:'k_duck.webp',k_hit:'k_hit.webp',k_fly:'k_fly.webp',k_ko:'k_ko.webp',k_upper:'k_upper.webp',k_win:'k_win.webp',r_stand:'r_stand.webp',r_count:'r_count.webp',r_stop:'r_stop.webp',plate_wide:'plate_wide.jpg',plate_top:'plate_top.jpg',plate_corner:'plate_corner.jpg',rg_walk:'rg_walk.webp',rg_card:'rg_card.webp',rg_wave:'rg_wave.webp'};
 var IM={},loaded=0,total=Object.keys(FILES).length,ready=false;
 Object.keys(FILES).forEach(function(k){var i=new Image();i.onload=i.onerror=function(){loaded++;if(loaded>=total)ready=true};i.src='assets/'+FILES[k]+'?v='+ASSET_V;IM[k]=i});
 function ok(k){return IM[k]&&IM[k].complete&&IM[k].naturalWidth>0}
@@ -576,7 +577,7 @@ function onEnter(ph,prev){
  }else if(ph==='intro'){
   S.go();fxs.shake=5;
  }else if(ph==='running'){
-  rt=0;off=bgo;S.go();ftReset();cine('ROUND 1');
+  rt=0;off=bgo;S.go();ftReset();FSH.k='wide';FSH.t=0;FSH.next=3.5;cine('ROUND 1');
  }else if(ph==='crashed'){
   m=rs.crashPoint;maxed=rs.crashPoint>=(rs.maxMultiplier||MAXM);FT.cpush=FT.push;FT.cadv=FT.adv;if(maxed&&FT.cpush<60){FT.cpush=88;FT.cadv=92}FT.mx=0;FT.bnc=0;
   addHist({roundId:rs.roundId,crashPoint:rs.crashPoint,bonus:rs.bonus,hash:rs.hash,serverSeed:rs.serverSeed,clientSeed:rs.clientSeed,forced:rs.forced});
@@ -733,19 +734,128 @@ function drawCine(){
 function w2s(x,y){var z=CAM.z+(RM?0:CAM.kick*.03);return[(x-400-CAM.x)*z+400,(y-250-CAM.y)*z+250]}
 function kBob(tr){var b=-Math.abs(Math.sin(clk*(3.4+tr*.25)))*(3+tr*.4);if(kas.hop>0)b-=Math.sin(Math.min(1,kas.hop/.45)*Math.PI)*14;return b}
 /* ---------- betting: fighters in their corners, camera slowly dollies ---------- */
+/* ================= BRANDING + CAMERA DIRECTOR (betting shots, ring card girl, fight cuts) ================= */
+var BR=window.KF_BRAND||{},BIM={},BB=[];
+function bimg(src){var i=new Image();i.src=src+(src.indexOf('?')<0?'?v='+ASSET_V:'');return i}
+['mark','markDark','wordmark'].forEach(function(k){if(BR[k])BIM[k]=bimg(BR[k])});
+(BR.billboards||[]).forEach(function(s){BB.push(bimg(s))});
+function bok(i){return!!(i&&i.complete&&i.naturalWidth>0)}
+/* affine-mapped triangle; quadImg draws an image into any 4-point quad (TL,TR,BR,BL) via a subdivided mesh */
+function solve3(x0,y0,x1,y1,x2,y2,r0,r1,r2){var D=x0*(y1-y2)+x1*(y2-y0)+x2*(y0-y1);if(!D)return null;
+ return[(r0*(y1-y2)+r1*(y2-y0)+r2*(y0-y1))/D,(r0*(x2-x1)+r1*(x0-x2)+r2*(x1-x0))/D,(r0*(x1*y2-x2*y1)+r1*(x2*y0-x0*y2)+r2*(x0*y1-x1*y0))/D]}
+function tri(g,img,s0,s1,s2,p0,p1,p2){
+ var A=solve3(s0[0],s0[1],s1[0],s1[1],s2[0],s2[1],p0[0],p1[0],p2[0]),Bv=solve3(s0[0],s0[1],s1[0],s1[1],s2[0],s2[1],p0[1],p1[1],p2[1]);if(!A||!Bv)return;
+ var cx=(p0[0]+p1[0]+p2[0])/3,cy=(p0[1]+p1[1]+p2[1])/3;function e(p){var dx=p[0]-cx,dy=p[1]-cy,l=Math.hypot(dx,dy)||1;return[p[0]+dx/l*.8,p[1]+dy/l*.8]}
+ var a=e(p0),b=e(p1),c=e(p2);g.save();g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.lineTo(c[0],c[1]);g.closePath();g.clip();
+ g.transform(A[0],Bv[0],A[1],Bv[1],A[2],Bv[2]);g.drawImage(img,0,0);g.restore()}
+function qpt(q,u,v){return[(q[0][0]*(1-u)+q[1][0]*u)*(1-v)+(q[3][0]*(1-u)+q[2][0]*u)*v,(q[0][1]*(1-u)+q[1][1]*u)*(1-v)+(q[3][1]*(1-u)+q[2][1]*u)*v]}
+function subQ(q,u0,v0,u1,v1){return[qpt(q,u0,v0),qpt(q,u1,v0),qpt(q,u1,v1),qpt(q,u0,v1)]}
+function quadImg(g,img,q,N){var Wi=img.naturalWidth||img.width,Hi=img.naturalHeight||img.height;N=N||5;
+ for(var i=0;i<N;i++)for(var j=0;j<N;j++){var u0=i/N,u1=(i+1)/N,v0=j/N,v1=(j+1)/N,a=qpt(q,u0,v0),b=qpt(q,u1,v0),c=qpt(q,u1,v1),d=qpt(q,u0,v1);
+  tri(g,img,[u0*Wi,v0*Hi],[u1*Wi,v0*Hi],[u1*Wi,v1*Hi],a,b,c);tri(g,img,[u0*Wi,v0*Hi],[u1*Wi,v1*Hi],[u0*Wi,v1*Hi],a,c,d)}}
+/* fit a logo with its own aspect inside a quad (centred) */
+function quadLogo(g,img,q,fill,a){if(!bok(img))return;var ar=img.naturalWidth/img.naturalHeight,w=Math.hypot(q[1][0]-q[0][0],q[1][1]-q[0][1]),h=Math.hypot(q[3][0]-q[0][0],q[3][1]-q[0][1]),fw=fill||1,fu,fv;
+ if(w/h>ar){fv=fw;fu=fw*ar*h/w}else{fu=fw;fv=fw*w/ar/h}g.save();g.globalAlpha=a==null?1:a;quadImg(g,img,subQ(q,.5-fu/2,.5-fv/2,.5+fu/2,.5+fv/2),6);g.restore()}
+/* plates: three arena angles (1344x756) with BezBets branding printed onto them */
+var PL={},PLQ={
+ wide:{mat:[[448,529],[676,482],[905,527],[678,598]],apL:[[440,538],[676,606],[676,676],[440,604]],apR:[[684,606],[918,538],[918,604],[684,676]],
+  jl:[[521,157],[659,124],[666,262],[527,265]],jr:[[701,124],[834,155],[827,266],[690,262]],tick:[[562,273],[795,273],[795,292],[562,292]]},
+ top:{mat:[[442,162],[903,162],[903,594],[442,594]]},
+ corner:{pad:[[297,152],[452,190],[440,514],[212,496]],mat:[[540,636],[1070,632],[1150,716],[470,722]]}};
+function buildPlate(k){var src=IM['plate_'+k];if(!ok('plate_'+k)||!bok(BIM.mark)||!bok(BIM.wordmark)||!bok(BIM.markDark))return null;
+ var c=document.createElement('canvas');c.width=1344;c.height=756;var g=c.getContext('2d');g.drawImage(src,0,0,1344,756);var Q=PLQ[k];
+ if(k==='wide'){g.globalCompositeOperation='source-over';quadLogo(g,BIM.mark,subQ(Q.mat,.2,.2,.8,.8),1,.82);quadLogo(g,BIM.wordmark,Q.apL,.8,.92);quadLogo(g,BIM.wordmark,Q.apR,.8,.92)}
+ else if(k==='top'){var cx=672.5,cy=378;quadLogo(g,BIM.mark,[[cx-130,cy-130],[cx+130,cy-130],[cx+130,cy+130],[cx-130,cy+130]],1,.85);
+  quadLogo(g,BIM.wordmark,[[cx-150,198],[cx+150,198],[cx+150,252],[cx-150,252]],1,.75);
+  g.save();g.translate(cx,546);g.rotate(Math.PI);quadLogo(g,BIM.wordmark,[[-150,-27],[150,-27],[150,27],[-150,27]],1,.75);g.restore()}
+ else if(k==='corner'){quadLogo(g,BIM.markDark,subQ(Q.pad,.08,.12,.92,.88),.95,.95);quadLogo(g,BIM.wordmark,Q.mat,.85,.8)}
+ return c}
+function plate(k){if(!PL[k])PL[k]=buildPlate(k);return PL[k]}
+/* jumbotron / screen content: billboards from brand.js, the next round, the multiplier */
+var SCRC=null;function scrCanvas(){if(!SCRC){SCRC=document.createElement('canvas');SCRC.width=400;SCRC.height=240}return SCRC}
+function bbAt(t){if(!BB.length)return null;var n=BB.length,i=Math.floor(t/(BR.billboardSeconds||6));for(var k=0;k<n;k++){var im=BB[((i+k)%n+n)%n];if(bok(im))return im}return null}
+function drawRoundCard(g,w,h,dark){var rid=rs&&rs.roundId!=null?rs.roundId:'';g.fillStyle=dark?'#0b0b12':'#fff';g.fillRect(0,0,w,h);
+ var gr=g.createLinearGradient(0,0,w,0);gr.addColorStop(0,'#ed1c24');gr.addColorStop(1,'#8c0a10');g.fillStyle=gr;g.fillRect(0,0,w,h*.24);
+ g.fillStyle='#fff';g.font='900 '+Math.round(h*.13)+'px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText(state==='bet'?'NEXT FIGHT':'NOW FIGHTING',w/2,h*.125);
+ g.fillStyle=dark?'#fff':'#111';g.font='900 '+Math.round(h*.16)+'px '+FONT;g.fillText('ROUND',w/2,h*.4);
+ var s=String(rid);g.fillStyle='#ed1c24';g.font='900 '+Math.round(h*(s.length>6?.24:.32))+'px '+FONT;g.fillText(s,w/2,h*.66);
+ g.fillStyle=dark?'rgba(255,255,255,.7)':'#555';g.font='800 '+Math.round(h*.08)+'px '+FONT;g.fillText(BR.site||'BEZBETS.CO.ZW',w/2,h*.9);g.textBaseline='alphabetic'}
+function jumboFace(which){var c=scrCanvas(),g=c.getContext('2d');g.save();
+ if(which===1){if(state==='run'&&m>=1.2){g.fillStyle='#0b0b12';g.fillRect(0,0,400,240);g.fillStyle='#ffc83d';g.font='900 72px '+FONT;g.textAlign='center';g.fillText(fx(m)+'x',200,140);g.fillStyle='#fff';g.font='900 24px '+FONT;g.fillText('KASONGO IS STILL UP!',200,190)}else drawRoundCard(g,400,240,true)}
+ else{var im=bbAt(clk);if(im)g.drawImage(im,0,0,400,240);else{g.fillStyle='#111';g.fillRect(0,0,400,240)}}
+ g.fillStyle='rgba(0,0,0,.08)';for(var y=0;y<240;y+=3)g.fillRect(0,y,400,1);g.restore();return c}
+/* draw a plate shot filling the screen; mv(u) gives {s,x,y,r} camera move */
+function shotPlate(k,u,mv){var c=plate(k);if(!c){ctx.fillStyle='#05040a';ctx.fillRect(0,0,W,H);return}
+ var p=mv(u),s=W/1344*p.s;ctx.save();ctx.translate(400+p.x,225+p.y);if(p.r)ctx.rotate(p.r);ctx.scale(s,s);ctx.translate(-672,-378);ctx.drawImage(c,0,0);
+ if(k==='wide'){var Q=PLQ.wide;ctx.globalAlpha=.93;quadImg(ctx,jumboFace(0),Q.jl,4);quadImg(ctx,jumboFace(1),Q.jr,4);ctx.globalAlpha=1;
+  /* ticker */ctx.save();ctx.beginPath();ctx.rect(562,273,233,19);ctx.clip();ctx.fillStyle='#0b0b12';ctx.fillRect(562,273,233,19);ctx.fillStyle='#ffc83d';ctx.font='900 13px '+FONT;ctx.textAlign='left';
+  var tt=(BR.site||'BEZBETS.CO.ZW')+'   ·   KASONGO FIGHT NIGHT   ·   WIN UP TO 100,000x   ·   ',tw=ctx.measureText(tt).width,x0=795-((clk*40)%tw);ctx.fillText(tt+tt+tt,x0-tw,287);ctx.restore();
+  /* spotlight flicker */if(!RM){ctx.globalCompositeOperation='lighter';ctx.fillStyle='rgba(255,240,220,'+(.04+.03*Math.sin(clk*9)).toFixed(3)+')';ctx.beginPath();ctx.ellipse(676,540,260,70,0,0,7);ctx.fill()}}
+ ctx.restore()}
+/* ---- ring card girl ---- */
+var RGS=232/574;
+function rgDraw(n,x,by,s){if(!ok(n))return null;var im=IM[n],w=im.naturalWidth*s,h=im.naturalHeight*s;ctx.drawImage(im,x-w/2,by-h,w,h);return{x:x-w/2,y:by-h,s:s}}
+var CARDC=null;function cardCanvas(){if(!CARDC){CARDC=document.createElement('canvas');CARDC.width=360;CARDC.height=260}var g=CARDC.getContext('2d');g.clearRect(0,0,360,260);
+ var rid=rs&&rs.roundId!=null?String(rs.roundId):'';g.textAlign='center';g.fillStyle='#ed1c24';g.font='900 44px '+FONT;g.fillText('ROUND',180,70);
+ g.fillStyle='#111';g.font='900 '+(rid.length>6?92:rid.length>4?118:140)+'px '+FONT;g.fillText(rid,180,196);if(bok(BIM.markDark))g.drawImage(BIM.markDark,158,212,44,44);return CARDC}
+function drawGirl(s,x0){ /* s: seconds into her walk-on; returns head point */
+ var walkT=1.5,x=x0+Math.min(1,s/walkT)*(400-x0),by=BOT+6,r;
+ if(s<walkT){var bob=-Math.abs(Math.sin(s*7.5))*3;shadow(x,BOT,40,.35);r=rgDraw('rg_walk',x,by+bob,RGS)}
+ else if(s<walkT+1.9){shadow(400,BOT,36,.35);var lift=Math.min(1,(s-walkT)/.25);r=rgDraw('rg_card',400,by+(1-lift)*6,RGS);
+  if(r){var Q=[[18,2],[186,6],[197,130],[29,133]].map(function(p){return[r.x+p[0]*r.s,r.y+p[1]*r.s]});quadImg(ctx,cardCanvas(),subQ(Q,.06,.1,.94,.92),3);
+   if(!RM&&s-walkT<.35){ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=1-(s-walkT)/.35;var c=qpt(Q,.5,.5),gg=ctx.createRadialGradient(c[0],c[1],0,c[0],c[1],60);gg.addColorStop(0,'rgba(255,255,255,.8)');gg.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=gg;ctx.fillRect(c[0]-60,c[1]-60,120,120);ctx.restore()}}}
+ else{shadow(400,BOT,36,.35);r=rgDraw('rg_wave',400,by,RGS)}
+ return{x:x,s:s}}
+/* broadcast lower third: NEXT FIGHT  ROUND #### */
+function lowerThird(t){if(t<0)return;var a=easeO(t/.35),rid=rs&&rs.roundId!=null?String(rs.roundId):'';ctx.save();var x=40-(1-a)*360,y=356;
+ ctx.fillStyle='rgba(8,6,14,.88)';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+330,y);ctx.lineTo(x+310,y+56);ctx.lineTo(x,y+56);ctx.fill();
+ ctx.fillStyle=RED;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+118,y);ctx.lineTo(x+98,y+56);ctx.lineTo(x,y+56);ctx.fill();
+ tx('NEXT',x+50,y+25,14,'#fff','center',0);tx('FIGHT',x+50,y+44,14,'#fff','center',0);
+ tx('ROUND',x+128,y+22,12,'#ffc83d','left',0);tx(rid,x+128,y+48,26,'#fff','left',0);
+ ctx.globalAlpha=a;if(bok(BIM.mark))ctx.drawImage(BIM.mark,x+262,y+8,40,40);ctx.restore()}
+/* ---- betting-phase shot list: a different running order every round ---- */
+var DIR={rid:null,list:[]};
+function shuffle(a,rnd){for(var i=a.length-1;i>0;i--){var j=Math.floor(rnd()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
+function planBet(){var rnd=rng(((rs&&rs.roundId)||1)*7919+13),est=shuffle(['wide','top','corner'],rnd);
+ DIR.list=[{k:est[0],d:2.1,v:rnd()},{k:'girl',d:3.9,v:rnd()},{k:rnd()<.55?'face':est[1],d:99,v:rnd()}];DIR.rid=rs&&rs.roundId;DIR.cur=-1}
+var MOVES={
+ wide:function(v){return function(u){return{s:1.02+u*.1,x:(v-.5)*30*(1-u),y:-10+u*12}}},
+ top:function(v){var d=v<.5?1:-1;return function(u){return{s:1.16-u*.05,x:0,y:-14,r:d*(-.07+u*.14)}}},
+ corner:function(v){return function(u){return{s:1.04+u*.08,x:30-u*60,y:6-u*10}}}};
+function cutFlash(){if(RM)return;fxs.flash=Math.max(fxs.flash,.22);S.swish(.7)}
 function drawBet(){
- var el=rs.bettingAt?(B.now()-rs.bettingAt)/1000:9,ein=function(d){var q=clamp((el-d)/.6,0,1);return 1-Math.pow(1-q,3)};
- camAim(Math.sin(clk*.25)*14,-6,1.04+Math.sin(clk*.2)*.015);
- sceneBegin(false);
- drawRef(430,BOT-30,.8,{});
- var gi=drawG(GX+(1-ein(.1))*360,BOT,{bob:Math.sin(clk*2.2)*2,roar:Math.sin(clk*.7)>.9?1:0,tx:Math.sin(clk*1.4)*3});
- var ki=drawK(DX-(1-ein(.05))*360,BOT,{bob:-Math.abs(Math.sin(clk*3.2))*3,jab:Math.max(0,Math.sin(clk*2.6))>.9?.6:0});kInfo=ki;
- sceneEnd(false);
- var gl=Math.floor(clk/2.8)%LINES_BET.length,hp=w2s(ki.hx,ki.hy);
- if(ein(.4)>.9)bubble(hp[0],hp[1]-6,LINES_BET[gl],'#fff');
- ctx.save();ctx.globalAlpha=ein(.15);ctx.translate(0,(1-ein(.15))*-20);tx('KASONGO vs THE GIANT',300,78,22,'#fff');tx('How long can he last?',300,99,13,'#ffe9bf','center',3);ctx.restore();
+ if(DIR.rid!==(rs&&rs.roundId))planBet();
+ var el=rs.bettingAt?(B.now()-rs.bettingAt)/1000:9,acc=0,i=0;
+ for(;i<DIR.list.length-1;i++){if(el<acc+DIR.list[i].d)break;acc+=DIR.list[i].d}
+ var sh=DIR.list[i],st=el-acc;if(i!==DIR.cur){if(DIR.cur!==-1)cutFlash();DIR.cur=i;CAM.snap=1}
+ if(sh.k==='wide'||sh.k==='top'||sh.k==='corner'){shotPlate(sh.k,clamp(st/sh.d,0,1),MOVES[sh.k](sh.v));
+  var q=clamp(st/.4,0,1);ctx.save();ctx.globalAlpha=q;var ty=sh.k==='wide'?392:sh.k==='top'?412:120;tx('KASONGO FIGHT NIGHT',400,ty,30,'#fff');tx(sh.k==='top'?'LIVE FROM THE BEZBETS ARENA':sh.k==='corner'?'THE BELL IS ABOUT TO RING':'TONIGHT: KASONGO vs THE GIANT',400,ty+24,14,'#ffc83d','center',3);ctx.restore()}
+ else if(sh.k==='girl'){
+  var gx=st<1.5?-70+Math.min(1,st/1.5)*470:400;camAim(gx-400+20,-34,1.28);if(CAM.snap){CAM.x=CAM.tx;CAM.y=CAM.ty;CAM.z=CAM.tz;CAM.snap=0}
+  sceneBegin(false);drawG(GX+70,BOT,{bob:Math.sin(clk*2.2)*2,tx:Math.sin(clk*1.4)*3});var ki=drawK(DX-70,BOT,{bob:-Math.abs(Math.sin(clk*3.2))*3});kInfo=ki;
+  drawGirl(st,-70);sceneEnd(false);lowerThird(st-1.55)}
+ else{ /* face-off close-ups, Kasongo then the Giant */
+  var kc=st<1.6||st>3.6;if(sh.lastK!==kc){if(sh.lastK!=null)cutFlash();sh.lastK=kc;CAM.snap=1}
+  if(kc)camAim(DX-400+30,-46,1.42);else camAim(GX-400-20,-70,1.3);if(CAM.snap){CAM.x=CAM.tx;CAM.y=CAM.ty;CAM.z=CAM.tz;CAM.snap=0}
+  sceneBegin(false);drawRef(430,BOT-30,.8,{});
+  var gi=drawG(GX,BOT,{bob:Math.sin(clk*2.2)*2,roar:!kc&&Math.sin(clk*1.3)>.2?1:0,tx:Math.sin(clk*1.4)*3});
+  var ki2=drawK(DX,BOT,{bob:-Math.abs(Math.sin(clk*3.2))*3,jab:kc&&Math.max(0,Math.sin(clk*2.6))>.9?.6:0});kInfo=ki2;sceneEnd(false);
+  var gl=Math.floor(clk/2.8)%LINES_BET.length;if(kc){var hp=w2s(ki2.hx,ki2.hy);bubble(hp[0],Math.max(70,hp[1]-6),LINES_BET[gl],'#fff')}
+  else{var hg=w2s(gi.hx,gi.hy);bubble(hg[0],Math.max(70,hg[1]),pick2(CL_TOW,gl),'#ffe9bf')}
+  tx(kc?'KASONGO':'THE GIANT',kc?140:660,410,30,kc?'#fff':'#ffc83d');tx(kc?'"THE BOUNCER" · 1.62 m':'UNBEATEN · 2.31 m',kc?140:660,430,12,'#fff','center',3)}
  var t=Math.ceil(timer);rr(236,14,328,30,15,'rgba(10,8,18,.78)');tx('PLACE YOUR BETS  ·  THE BELL RINGS IN '+t+'s',400,35,14,'#fff','center',0);
  ring(W-44,44,24,clamp(timer/((rs.endsAt-(rs.bettingAt||rs.endsAt-8000))/1000||8),0,1),t);
+}
+function pick2(a,i){return a[((i%a.length)+a.length)%a.length]}
+/* ---- fight-phase camera cuts ---- */
+var FSH={k:'wide',t:0,next:3.5};
+function fightShot(tr,c,busy){
+ FSH.t+=ndt;var can=!busy&&!FT.cine&&FT.stop<=0&&FT.slo<=0&&rt>2;
+ if(busy&&(FSH.k==='kc'||FSH.k==='gc')){FSH.k='two';FSH.t=0;FSH.next=2.5;CAM.snap=1;cutFlash()}
+ else if(can&&FSH.t>FSH.next){var opts=[['wide',3],['two',3],['kc',c?3:1.5],['gc',tr>=1?3:1],['low',2]].filter(function(o){return o[0]!==FSH.k}),sum=0;opts.forEach(function(o){sum+=o[1]});
+  var r=Math.random()*sum;for(var i=0;i<opts.length;i++){r-=opts[i][1];if(r<=0){FSH.k=opts[i][0];break}}FSH.t=0;FSH.next=2.6+Math.random()*2.4;CAM.snap=1;cutFlash()}
+ var kx=DX+FT.adv,gx=GX+FT.push;
+ switch(FSH.k){case'two':return[(kx+gx)/2-400+20,-18,1.2];case'kc':return[kx-400+50,-48,1.45];case'gc':return[gx-400-40,-62,1.36];case'low':return[(kx+gx)/2-400,22,1.14];default:return null}
 }
 /* ---------- intro: camera pushes in, title cards, bell ---------- */
 function drawReveal(t,RT){
@@ -781,7 +891,9 @@ function drawRun(){
  var c=FT.cur,ex=c?strikeExt(c.p):0,kj=0,ku=0,krot=0,reach=0;
  if(c){reach=ex*REACH[c.k];if(c.k==='upper')ku=ex;else kj=Math.max(.45,ex)*(ex>.05?1:0);if(c.k==='hook')krot=-.07*ex}
  /* camera: drifts, leans into combos, tightens with the multiplier, follows the Giant to the ropes */
- var ca=c?.6:0;camAim(Math.sin(t*.35)*8+FT.push*.35+(phase===1?-6:0)+ca*6,-4-ca*3,1.02+Math.min(.08,tr*.02)+(phase===1?.025:0)+ca*.015+(FT.slo>0?.05:0));
+ var ca=c?.6:0,fs=fightShot(tr,c,!!obs);
+ if(fs)camAim(fs[0]+Math.sin(t*.4)*4,fs[1],fs[2]+(FT.slo>0?.05:0));else camAim(Math.sin(t*.35)*8+FT.push*.35+(phase===1?-6:0)+ca*6,-4-ca*3,1.02+Math.min(.08,tr*.02)+(phase===1?.025:0)+ca*.015+(FT.slo>0?.05:0));
+ if(CAM.snap){CAM.x=CAM.tx;CAM.y=CAM.ty;CAM.z=CAM.tz;CAM.snap=0}
  sceneBegin(gold);
  drawRef(440+Math.sin(clk*.5)*30+FT.push*.3,BOT-30,.8,{flip:Math.cos(clk*.5)<0});
  /* the Giant: guard -> dented -> hurting -> on the ropes */
