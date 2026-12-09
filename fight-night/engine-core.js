@@ -151,7 +151,7 @@
         var b = p.bets[sl];
         if (b.done) return;
         if (maxed) self._cash(p, b, cfg.maxMultiplier, 1);
-        else { b.done = true; b.live = 0; b.lost = true; self.emit('myBet', b, pid); self.emit('feed', { type: 'lost', roundId: R.id, pid: pid, name: p.name, slot: b.slot }); }
+        else { b.done = true; b.live = 0; b.lost = true; if (self.wallet && self.wallet.lost) self.wallet.lost(pid, { kind: 'lost', roundId: R.id, slot: b.slot, n: (b.n || 0) + 1, stake: b.stake, win: b.win }); self.emit('myBet', b, pid); self.emit('feed', { type: 'lost', roundId: R.id, pid: pid, name: p.name, slot: b.slot }); }
       });
       if (p.side && p.side.result === 0) {
         if (R.crashPoint < cfg.towLine) { var w = r2(p.side.amount * cfg.towPay); self._credit(p, w); p.side.result = w; self.emit('balance', { balance: p.balance }, pid); }
@@ -165,11 +165,22 @@
   };
 
   /* ---------- wallet helpers ---------- */
-  P._debit = function (p, a) {
-    if (this.wallet) return this.wallet.debit(p.id, a);
+  /* ctx tells an external wallet what the money is for: {kind: bet|refund|win|side, roundId, slot, n} */
+  P._debit = function (p, a, ctx) {
+    if (this.wallet) return this.wallet.debit(p.id, a, ctx || {});
     if (p.balance < a) return false; p.balance = r2(p.balance - a); return true;
   };
-  P._credit = function (p, a) { if (this.wallet) this.wallet.credit(p.id, a); else p.balance = r2(p.balance + a); };
+  P._credit = function (p, a, ctx) { if (this.wallet) this.wallet.credit(p.id, a, ctx || {}); else p.balance = r2(p.balance + a); };
+  /* pre-check a bet without taking money (used by servers whose wallet is asynchronous) */
+  P.checkBet = function (pid, slot, amount) {
+    var R = this.round, p = this.players[pid], cfg = this.cfg; amount = r2(+amount); slot = slot | 0;
+    if (!p) return 'Not connected.';
+    if (!R || R.phase !== 'betting') return 'Betting is closed for this round.';
+    if (slot < 0 || slot >= cfg.maxSlots) return 'Invalid bet slot.';
+    if (p.bets[slot]) return 'This slot already has a bet.';
+    if (!(amount >= cfg.minBet) || amount > cfg.maxBet) return 'Bet must be between ' + cfg.minBet + ' and ' + cfg.maxBet + '.';
+    return '';
+  };
 
   /* ---------- player actions ---------- */
   P.join = function (pid, name, balance) {
@@ -189,7 +200,7 @@
     if (p.bets[slot]) return { ok: false, error: 'This slot already has a bet.' };
     if (!(amount >= cfg.minBet) || amount > cfg.maxBet) return { ok: false, error: 'Bet must be between ' + cfg.minBet + ' and ' + cfg.maxBet + '.' };
     if (auto && auto < 1.01) auto = 0;
-    if (!this._debit(p, amount)) return { ok: false, error: 'Insufficient balance.' };
+    if (!this._debit(p, amount, { kind: 'bet', roundId: R.id, slot: slot })) return { ok: false, error: 'Insufficient balance.' };
     var b = { slot: slot, stake: amount, live: amount, win: 0, done: false, auto: auto, at: 0, roundId: R.id };
     p.bets[slot] = b;
     this.emit('myBet', b, pid); this.emit('balance', { balance: p.balance }, pid);
@@ -200,7 +211,7 @@
   P.cancelBet = function (pid, slot) {
     var R = this.round, p = this.players[pid];
     if (!p || !R || R.phase !== 'betting' || !p.bets[slot]) return { ok: false, error: 'Nothing to cancel.' };
-    var b = p.bets[slot]; delete p.bets[slot]; this._credit(p, b.stake);
+    var b = p.bets[slot]; delete p.bets[slot]; this._credit(p, b.stake, { kind: 'refund', roundId: R.id, slot: slot });
     this.emit('myBet', { slot: slot, cancelled: true }, pid); this.emit('balance', { balance: p.balance }, pid);
     this.emit('feed', { type: 'cancel', roundId: R.id, pid: pid, slot: slot });
     return { ok: true };
@@ -220,7 +231,9 @@
     var R = this.round, bm = R.bonus || 1;
     var part = fraction < 1 && b.live >= 0.02 ? Math.floor(b.live * fraction * 100) / 100 : b.live;
     var win = Math.floor(part * x * bm * 100) / 100;
-    this._credit(p, win);
+    b.n = (b.n || 0) + 1;
+    var done = r2(b.live - part) <= 0;
+    this._credit(p, win, { kind: 'win', roundId: R.id, slot: b.slot, n: b.n, mult: x, bonus: bm, done: done, stake: b.stake });
     b.win = r2(b.win + win); b.live = r2(b.live - part); b.at = x;
     if (b.live <= 0) { b.live = 0; b.done = true; }
     this.emit('myBet', b, p.id); this.emit('balance', { balance: p.balance }, p.id);

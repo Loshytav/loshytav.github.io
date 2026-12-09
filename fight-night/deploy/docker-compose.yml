@@ -1,0 +1,11 @@
+# Run from the package root:  docker compose -f deploy/docker-compose.yml up -d --build
+services:
+  kasongo:
+    build: { context: .., dockerfile: deploy/Dockerfile }
+    restart: always
+    env_file: ../server/.env
+    environment: [ "DATA_DIR=/data", "GAME_DIR=../game" ]
+    ports: [ "127.0.0.1:8080:8080" ]
+    volumes: [ "kasongo-data:/data" ]
+volumes:
+  kasongo-data:

@@ -48,6 +48,8 @@ cd server && npm install && npm start   # live: http://localhost:8080/?mode=live
 
 ## 4. Live server and protocol (for the BezBets platform)
 
+Production install, wallet connection and test checklist: `deploy/DEPLOY.md` and `deploy/WALLET-API.md`.
+
 The server is the authority: it owns the clock, crash point, bets and payouts. The client is only told when the round started (`startedAt`) and draws `e^(growth × seconds)`; it learns the crash point when the round ends.
 
 Client → server (JSON): `bet {id, slot, amount, auto}` (betting phase only) · `cancel {id, slot}` · `cashout {id, slot, fraction: 1 | 0.5}` (running only). Every request gets `reply {id, ok, error?, mult?, win?}`.

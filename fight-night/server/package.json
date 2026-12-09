@@ -1,9 +1,14 @@
 {
   "name": "kasongo-fight-night-server",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "Reference game server for Kasongo Fight Night (BezBets)",
+  "description": "Kasongo Fight Night game server for BezBets",
   "main": "server.js",
-  "scripts": { "start": "node server.js" },
-  "dependencies": { "ws": "^8.18.0" }
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server.js",
+    "mock-wallet": "node mock-wallet.js",
+    "test": "node test/smoke.js"
+  },
+  "dependencies": { "ws": "8.18.0" }
 }

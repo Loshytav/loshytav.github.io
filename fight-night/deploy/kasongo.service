@@ -1,0 +1,16 @@
+# systemd service (for running without Docker). Copy to /etc/systemd/system/kasongo.service
+# then:  systemctl daemon-reload && systemctl enable --now kasongo
+[Unit]
+Description=Kasongo Fight Night game server
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/kasongo-fight-night/server
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=3
+User=kasongo
+Environment=NODE_ENV=production
+
+[Install]
+WantedBy=multi-user.target
