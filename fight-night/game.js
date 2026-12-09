@@ -280,7 +280,7 @@ var SC=1,DX=300,GX=548;
 var kas={lookT:0,tv:0,hop:0,cheer:0};
 var KS=215/653,GS=332/648,RS=205/1353;
 /* [feet anchor x fraction, stored scale] */
-var SPR={k_guard:[.5,.62],k_jab:[.3,.62],k_duck:[.5,.62],k_hit:[.56,.62],k_fly:[.5,.62],k_ko:[.5,.62],k_upper:[.5,.62],k_win:[.5,.62],
+var SPR={k_guard:[.5,.62],k_jab:[.42,.62],k_duck:[.6,.62],k_hit:[.56,.62],k_fly:[.5,.62],k_ko:[.5,.62],k_upper:[.5,.62],k_win:[.5,.62],
  g_guard:[.5,.62],g_load:[.56,.62],g_swing:[.6,.62],g_punch:[.72,.62],g_block:[.5,.62],g_dazed:[.55,.62],g_win:[.5,.62],g_ko:[.5,.62],
  r_stand:[.5,.35],r_count:[.55,.35],r_stop:[.5,.35]};
 function spr(n,x,by,s,o){
