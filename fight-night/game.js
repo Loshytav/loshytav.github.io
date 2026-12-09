@@ -269,7 +269,7 @@ S.reel=function(){osc('square',1400,1100,.03,.05)};
 S.land=function(){osc('square',220,110,.18,.18);noise(.15,.2,0,'lowpass',900,200)};
 
 /* ================= ART ================= */
-var ASSET_V='1796794176';
+var ASSET_V='1796794386';
 var FILES={logo:'logo.png',head:'k_head.png',back:'k_back.png',arena_bg:'arena_bg.jpg',ring:'ring.webp',fg_crowd:'fg_crowd.webp',g_guard:'g_guard.webp',g_load:'g_load.webp',g_swing:'g_swing.webp',g_punch:'g_punch.webp',g_block:'g_block.webp',g_dazed:'g_dazed.webp',g_win:'g_win.webp',g_ko:'g_ko.webp',k_guard:'k_guard.webp',k_jab:'k_jab.webp',k_duck:'k_duck.webp',k_hit:'k_hit.webp',k_fly:'k_fly.webp',k_ko:'k_ko.webp',k_upper:'k_upper.webp',k_win:'k_win.webp',r_stand:'r_stand.webp',r_count:'r_count.webp',r_stop:'r_stop.webp'};
 var IM={},loaded=0,total=Object.keys(FILES).length,ready=false;
 Object.keys(FILES).forEach(function(k){var i=new Image();i.onload=i.onerror=function(){loaded++;if(loaded>=total)ready=true};i.src='assets/'+FILES[k]+'?v='+ASSET_V;IM[k]=i});
@@ -606,11 +606,10 @@ function lookBack(t){kas.lookT=Math.max(kas.lookT,t||1.1)}
 function lunge(){if(lun.t>0)return;lun.t=.75;S.heart();fxs.shake=3;lookBack(1.3);var hp=headPos();sweat(hp[0]-30,hp[1]+20,6);0;later(450,function(){if(state==='run'){fxs.bub={w:'k',s:pick(KL_LOOK),t:1.8};S.yoh()}})}
 function spawnObs(){obs={k:pick(['jab','hook','haymaker']),x:W+60,hk:0,hc:0};S.bray()}
 function hitObs(){var lbl={jab:'Ducked the jab!',hook:'Dodged the hook!',haymaker:'Dodged the haymaker!'}[obs.k];
- jump={t:.42,d:.42,h:22};kas.hop=0;S.whoosh();later(200,S.yoh);fxs.shake=2}
+ jump={t:.75,d:.75,h:22};kas.hop=0;fxs.shake=2}
 function doGag(){var r=Math.random();
- if(r<.27)say('k');else if(r<.5)say('c');else if(r<.68)lunge();
- else if(r<.87){if(!obs)spawnObs();else say('k')}
- else lunge();
+ if(r<.2)say('k');else if(r<.33)say('c');else if(r<.45)lunge();
+ else{if(!obs)spawnObs();else say('k')}
 }
 function jumpY(j){if(j.t<=0)return 0;var p=1-j.t/j.d;return Math.sin(p*Math.PI)*j.h}
 function runStep(dt){
@@ -706,7 +705,7 @@ function drawObs(){}
 /* ---------- the fight ---------- */
 function drawRun(){
  var tr=tierOf(m),gold=m>=100,t=clk;
- var jp=jabs(tr),dk=clamp(jumpY(jump)/22,0,1),bk=lun.t>0?Math.sin((1-lun.t/.75)*Math.PI):0,jab=Math.max(jp[0],jp[1]);
+ var jp=jabs(tr),dk=clamp(jumpY(jump)/22*1.7,0,1),bk=lun.t>0?Math.sin((1-lun.t/.75)*Math.PI):0,jab=Math.max(jp[0],jp[1]);
  /* the Giant's attack: wind-up (telegraph) -> fast strike -> recover */
  var pe=0,phase=0;
  if(obs){var q=(obs.x-300)/560;
