@@ -91,15 +91,21 @@ The hash `SHA-256(serverSeed)` shows under the round number before betting close
 
 - **Layers and camera:** `sceneBegin()` draws the arena plate (parallax 0.35, blank LED screens filled with live promo slides), haze and spotlights (0.6), then the ring at world depth (1.0). Fighters and the referee are drawn in world space. `sceneEnd()` adds the ringside crowd (1.45) and the vignette. `camAim(x, y, zoom)` moves the 2.5D camera smoothly; `CAM.kick` adds a short punch-in.
 - **Sprites:** one image per pose (`k_*` Kasongo, `g_*` Giant, `r_*` referee). `SPR` holds each pose's feet anchor; `KS`, `GS` and `RS` set on-screen height. Replace a pose by dropping in a new WebP of the same name (transparent, side view, same scale).
-- **Giant attack:** a visible wind-up (`g_load`, about 1 s, slight tremble) → fast strike (`g_swing` → `g_punch`, about 0.2 s, whoosh and camera punch-in) → recover. Kasongo ducks at the start of the strike.
-- **Kasongo's jabs:** quiet, weak hits that the Giant mostly blocks (`g_block` and a small flare). In later tiers some land and the Giant flinches.
+- **The Giant never lands a punch during the fight.** His attacks are a visible wind-up (`g_load`) → fast strike (`g_swing` → `g_punch`, whoosh and camera punch-in) that Kasongo slips under, then Kasongo counters. He attacks less as he gets hurt and not at all on the ropes. His only landed punch is the knockout (the crash).
+- **Fight director (`FT`, `fightStep`, `strikeLands`):** Kasongo throws combos (jab, cross, hook, uppercut; lists in `CMB`). Each strike has a contact frame where the sound, flare and the Giant's reaction fire.
+  - below 2x: everything is blocked (`g_block`, glove-on-glove sound);
+  - 2x: shots start landing (`g_dazed` flinch, head snap, sweat spray);
+  - 10x: most shots land, the Giant breathes heavy and drops his guard;
+  - 25x: a finishing combo drives him back onto the right-hand ropes (`FT.push`), the ropes shake on every hit and he covers up between flurries.
+  Crossing each of these tiers plays a scripted finishing combo with hit-stop and slow motion.
+- **Round cards:** each round (`DIST`) opens with a letterbox, a light streak and a title band (`drawCine`, subtitles in `RSUB`) plus the bell.
 - **Knockout:** strike 0.16 s → 0.14 s hit-stop with the camera snapped in on the impact → slow motion (40%) → Kasongo flies, lands, the referee counts. The heavy punch sound plays on the impact frame, not on a timer, so it stays in sync online.
-- **100,000x:** Kasongo's jumping uppercut with the same hit-stop and slow motion; the Giant falls; the referee counts him out.
+- **100,000x:** on the ropes, a last jab-cross-hook, then the uppercut with hit-stop and slow motion; the Giant is launched, crashes to the canvas and bounces; the referee counts him out.
 - **Accessibility:** if the device asks for reduced motion, screen shake, flashes and the camera punch-in are switched off. Flashes are short and dim for everyone.
 - **Text:** Kasongo's lines, the Giant's lines, round names and milestone call-outs are arrays near the top of the client state section of `game.js`.
 
 ## 9. Credits and licences
 
 - Character, referee and arena artwork created for BezBets with Google Gemini.
-- Sound effects: Kenney *Impact Sounds* (CC0) and the Pixabay "Boxing Bell" (Pixabay Content License). Details in `assets/sfx/CREDITS.txt`. No music track is included.
+- Sound effects: recorded punches, impacts, body fall, whoosh and bell from Pixabay (Pixabay Content License, free for commercial use). Details in `assets/sfx/CREDITS.txt`. No music track is included.
 - Promotional fonts: Anton and Inter (SIL Open Font License). The game itself uses system fonts.

@@ -1,4 +1,12 @@
-Sound effects
-- punch_*.mp3, punch_heavy_*.mp3, body_thud.mp3: Kenney "Impact Sounds" (kenney.nl), CC0 1.0 (see KENNEY-LICENSE-CC0.txt), bass-boosted and compressed
-- bell.mp3: "Boxing Bell" by Universfield, Pixabay (Pixabay Content License)
-All trimmed and converted to mono MP3.
+Sound effects (all from Pixabay, Pixabay Content License: free for commercial use, no attribution required)
+- blk_0.mp3  (blocked jab)      "Classic Punch Impact" by Universfield
+- blk_1.mp3  (blocked jab)      "Punch 04" by Universfield
+- hit_0.mp3  (clean hit)        "Power Punch" by Universfield
+- hit_1.mp3  (clean hit)        "Punch Knuckle Blunt Medium" by Khoamthanh
+- hit_2.mp3  (clean hit)        "Punch Impact Hit" by Universfield
+- heavy.mp3  (knockout punch)   "Hard Punch SFX" by DRAGON-STUDIO
+- boom.mp3   (cinematic layer)  "Trailer Punch Impact" by ZenoWaves
+- fall.mp3   (body hits canvas) "Huge Thump" by DRAGON-STUDIO
+- whoosh.mp3 (swings, wipes)    "Near Miss Swing Whoosh 3" by floraphonic
+- bell.mp3                      "Boxing Bell" by Universfield
+All trimmed, EQ'd (low end added to the hits, blocked jabs low-passed so they sound like glove on glove), and converted to mono MP3.
