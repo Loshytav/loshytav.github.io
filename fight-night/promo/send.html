@@ -1,0 +1,5 @@
+<!doctype html><meta charset="utf-8"><title>send</title><body style="font:20px sans-serif">sending…<script>
+(async()=>{const q=new URLSearchParams(location.search);const files=(q.get('f')||'ref.png').split(',');const out=[];
+for(const f of files){const r=await fetch(f+'?t='+Date.now());out.push({name:f,blob:await r.blob()})}
+if(window.opener){window.opener.postMessage({kfref:out},'https://gemini.google.com');document.body.textContent='sent '+out.length}else document.body.textContent='no opener'})();
+</script>
