@@ -257,7 +257,7 @@ begin
     j := j || jsonb_build_object('history', coalesce((select jsonb_agg(jsonb_build_object('roundId', id, 'crashPoint', crash_point, 'bonus', bonus, 'hash', hash,
            'serverSeed', seed, 'clientSeed', client_seed, 'forced', false,
            'houseEdge', house_edge, 'bonusChance', bonus_chance, 'bonusX3Share', bonus_x3_share) order by id desc)
-           from (select * from public.kf_rounds where crash_at <= clock_timestamp() order by id desc limit 20) h), '[]'::jsonb));
+           from (select * from public.kf_rounds where crash_at <= clock_timestamp() order by id desc limit 50) h), '[]'::jsonb));
   end if;
   return j;
 end $$;

@@ -565,7 +565,7 @@ function demoRound(){ /* called when a betting window opens */
 }
 
 /* ================= ROUND FLOW (driven by the backend) ================= */
-function addHist(h){if(hist.some(function(x){return x.roundId===h.roundId}))return;hist.unshift(h);if(hist.length>20)hist.pop()}
+function addHist(h){if(hist.some(function(x){return x.roundId===h.roundId}))return;hist.unshift(h);if(hist.length>50)hist.pop()}
 function onEnter(ph,prev){
  if((ph==='betting'&&prev==='crashed')||(ph==='intro'&&prev==='betting'))startWipe();
  if(ph==='betting'){revealWiped=false;
@@ -927,7 +927,7 @@ function ui(now){
  }
  if(now-lastUi>150){lastUi=now;if(sumDirty||topDirty){sumDirty=false;renderSummary()}
   $('plCount').textContent=feedOrder.length;$('plOnline').textContent=onlineN?onlineN+' online':'';$('chatOnline').textContent=onlineN?onlineN+' online':'';$('refill').classList.toggle('hide',!(B.refill&&rs&&bal<1&&state!=='run'));
-  var s1=hist.slice(0,20).map(chipHtml).join(''),h=$('hist');
+  var s1=hist.slice(0,50).map(chipHtml).join(''),h=$('hist');
   if(h.dataset.k!==s1){h.dataset.k=s1;h.innerHTML=s1||'<span class="chip">No results yet</span>';$('histGrid').innerHTML=s1}}
 }
 

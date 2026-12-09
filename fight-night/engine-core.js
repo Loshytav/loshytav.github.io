@@ -176,7 +176,7 @@
     if (!this.players[pid]) this.players[pid] = { id: pid, name: maskName(name), balance: balance || 0, bets: {}, side: null };
     var p = this.players[pid];
     this.emit('balance', { balance: p.balance }, pid);
-    return { ok: true, id: pid, balance: p.balance, state: this.publicState(), history: this.history.slice(0, 20) };
+    return { ok: true, id: pid, balance: p.balance, state: this.publicState(), history: this.history.slice(0, 50) };
   };
   P.leave = function (pid) { /* bets stay in play; nothing to do */ };
 
